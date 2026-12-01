@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { useNotification } from '../../context/NotificationContext';
+import { attendanceService } from '../../services/api';
+import type { AttendanceRecord } from '../../types';
+import { useSelectedChild } from '../../hooks/useSelectedChild';
+import { ChildSwitcher, NoChildNotice } from '../../components/parent/ChildSwitcher';
 
 export interface AbsenceJustificationPageProps {}
 
@@ -12,28 +16,55 @@ export const AbsenceJustificationPage: React.FC<AbsenceJustificationPageProps> =
   const navigate = useNavigate();
   const { notify } = useNotification();
 
-  const [absenceDate, setAbsenceDate] = useState('');
+  const { selected, loading: childLoading } = useSelectedChild();
+  const [absences, setAbsences] = useState<AttendanceRecord[]>([]);
+  const [absenceId, setAbsenceId] = useState('');
   const [reason, setReason] = useState('Maladie (Certificat Médical)');
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Absences et retards de l'enfant qui n'ont pas encore de justification
+  useEffect(() => {
+    if (!selected) return;
+    let cancelled = false;
+    attendanceService.getStudentAttendance(selected.id).then(list => {
+      if (cancelled) return;
+      const open = list
+        .filter(a => (a.status === 'ABSENT' || a.status === 'RETARD') && !a.justificationStatus)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      setAbsences(open);
+      setAbsenceId(open[0]?.id || '');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.id]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!absenceDate || !details) {
+    if (!absenceId || !details) {
       notify('error', 'Champs requis', 'Veuillez compléter tous les champs.');
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      await attendanceService.submitJustification(absenceId, `${reason} : ${details}`);
       setIsSubmitting(false);
-      notify('success', 'Justification Soumise !', 'Votre demande de justification d\'absence a été transmise au secrétariat pour examen. Vous recevrez une confirmation sous 24h.');
+      notify('success', 'Justification enregistrée', 'Votre demande est enregistrée. Le secrétariat l’examinera et la validera ou la refusera. Pensez à lui remettre le justificatif (certificat, acte).');
       navigate('/parent/absences');
-    }, 800);
+    } catch (err: any) {
+      setIsSubmitting(false);
+      notify('error', 'Envoi impossible', err?.message || 'La justification n’a pas pu être enregistrée.');
+    }
   };
+
+  if (childLoading) return null;
+  if (!selected) return <NoChildNotice />;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-16">
+      <ChildSwitcher />
       <div>
         <h1 className="text-2xl font-black text-primary tracking-tight">
           Soumettre une Justification d'Absence
@@ -46,13 +77,18 @@ export const AbsenceJustificationPage: React.FC<AbsenceJustificationPageProps> =
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card title="Détails de l'Absence à Justifier">
           <div className="space-y-4">
-            <Input
-              label="Date de l'Absence *"
-              type="date"
-              value={absenceDate}
-              onChange={e => setAbsenceDate(e.target.value)}
-              required
-            />
+            {absences.length === 0 ? (
+              <p className="text-xs text-on-surface-variant bg-surface-container p-3 rounded-lg">
+                Aucune absence ou aucun retard à justifier pour {selected.firstName}.
+              </p>
+            ) : (
+              <Select
+                label="Absence ou retard à justifier *"
+                options={absences.map(a => ({ value: a.id, label: `${a.date} · ${a.status === 'RETARD' ? 'Retard' : 'Absence'}` }))}
+                value={absenceId}
+                onChange={e => setAbsenceId(e.target.value)}
+              />
+            )}
 
             <Select
               label="Motif de l'Absence *"
@@ -87,7 +123,7 @@ export const AbsenceJustificationPage: React.FC<AbsenceJustificationPageProps> =
           <Button variant="outline" type="button" onClick={() => navigate('/parent/absences')}>
             Annuler
           </Button>
-          <Button variant="primary" size="lg" type="submit" isLoading={isSubmitting} icon="send">
+          <Button variant="primary" size="lg" type="submit" isLoading={isSubmitting} icon="send" disabled={absences.length === 0}>
             Soumettre au Secrétariat
           </Button>
         </div>

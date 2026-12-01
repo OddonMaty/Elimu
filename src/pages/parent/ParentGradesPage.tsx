@@ -6,30 +6,55 @@ import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
+import { useSelectedChild } from '../../hooks/useSelectedChild';
+import { ChildSwitcher, NoChildNotice } from '../../components/parent/ChildSwitcher';
 
 export interface ParentGradesPageProps {}
 
 export const ParentGradesPage: React.FC<ParentGradesPageProps> = () => {
   const [report, setReport] = useState<ReportCard | null>(null);
   const [loading, setLoading] = useState(true);
+  const { selected, loading: childLoading } = useSelectedChild();
 
   useEffect(() => {
+    if (childLoading) return;
+    if (!selected) {
+      setLoading(false);
+      return;
+    }
     const fetch = async () => {
       setLoading(true);
-      const data = await gradeService.getReportCard('stud-1');
-      setReport(data);
-      setLoading(false);
+      try {
+        setReport(await gradeService.getReportCard(selected.id));
+      } finally {
+        setLoading(false);
+      }
     };
     fetch();
-  }, []);
+  }, [selected?.id, childLoading]);
 
-  if (loading) return <LoadingSpinner message="Chargement des résultats scolaires..." />;
-  if (!report) return null;
+  if (loading || childLoading) return <LoadingSpinner message="Chargement des résultats scolaires..." />;
+  if (!selected) return <NoChildNotice />;
+  if (!report) {
+    return (
+      <div className="space-y-6 pb-16">
+        <ChildSwitcher />
+        <div className="p-6 rounded-xl border border-outline-variant bg-surface-container-lowest text-center space-y-2">
+          <span className="material-symbols-outlined text-4xl text-on-surface-variant">description</span>
+          <h3 className="text-lg font-black text-primary">Aucun bulletin disponible pour le moment</h3>
+          <p className="text-xs text-on-surface-variant">
+            Les résultats de {selected.firstName} apparaîtront ici dès que l’école les aura publiés.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const overallPct = Math.round((report.totalObtained / report.totalMax) * 100);
 
   return (
     <div className="space-y-6 pb-16">
+      <ChildSwitcher />
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>

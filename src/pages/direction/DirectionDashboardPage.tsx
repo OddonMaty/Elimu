@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
-import { studentService, applicationService, attendanceService } from '../../services/api';
-import { Student, ApplicationDossier, AttendanceRecord } from '../../types';
+import { studentService, applicationService, attendanceService, financeService, classService, staffService, schoolService } from '../../services/api';
+import { Student, ApplicationDossier, AttendanceRecord, TuitionInvoice } from '../../types';
 
 export interface DirectionDashboardPageProps {}
 
@@ -12,25 +12,46 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
   const [students, setStudents] = useState<Student[]>([]);
   const [applications, setApplications] = useState<ApplicationDossier[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [invoices, setInvoices] = useState<TuitionInvoice[]>([]);
+  const [classCount, setClassCount] = useState(0);
+  const [teacherCount, setTeacherCount] = useState(0);
+  const [schoolName, setSchoolName] = useState('');
 
   useEffect(() => {
     const load = async () => {
-      const [s, a, att] = await Promise.all([
+      const [s, a, att, inv, classes, teachers, school] = await Promise.all([
         studentService.getStudents(),
         applicationService.getApplications(),
-        attendanceService.getAttendance()
+        attendanceService.getAttendance(),
+        financeService.getInvoices(),
+        classService.getClasses(),
+        staffService.getTeachers(),
+        schoolService.getMySchool()
       ]);
       setStudents(s);
       setApplications(a);
       setAttendance(att);
+      setInvoices(inv);
+      setClassCount(classes.length);
+      setTeacherCount(teachers.length);
+      setSchoolName(school?.name || '');
     };
     load();
   }, []);
 
-  const totalStudents = students.length || 2450;
+  // Tous les chiffres viennent des données réelles de l'école
+  const paidUSD = invoices.filter(i => i.status === 'PAYE').reduce((sum, i) => sum + Number(i.amountUSD || 0), 0);
+  const billedUSD = invoices.filter(i => i.status !== 'ANNULE').reduce((sum, i) => sum + Number(i.amountUSD || 0), 0);
+  const collectionRate = billedUSD > 0 ? Math.round((paidUSD / billedUSD) * 100) : null;
+  const gradedStudents = students.filter(st => typeof st.overallAverage === 'number' && st.overallAverage > 0);
+  const schoolAverage = gradedStudents.length > 0
+    ? Math.round((gradedStudents.reduce((sum, st) => sum + (st.overallAverage as number), 0) / gradedStudents.length) * 10) / 10
+    : null;
+
+  const totalStudents = students.length;
   const pendingApps = applications.filter(a => a.status === 'SOUMIS' || a.status === 'EN_EXAMEN').length;
   const presentCount = attendance.filter(a => a.status === 'PRESENT').length;
-  const attendanceRate = attendance.length > 0 ? Math.round((presentCount / attendance.length) * 100) : 96;
+  const attendanceRate = attendance.length > 0 ? Math.round((presentCount / attendance.length) * 100) : null;
 
   return (
     <div className="space-y-6">
@@ -39,13 +60,13 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-success animate-pulse" />
-            <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Système Opérationnel • Semestre 1</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Système opérationnel</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-primary tracking-tight mt-1">
             Tableau de Bord Direction Générale
           </h1>
           <p className="text-xs text-on-surface-variant">
-            Collège Boboto • Vue d’ensemble stratégique, scolarité et assiduité en temps réel
+            {schoolName || 'Votre école'} • Vue d’ensemble de la scolarité et de l’assiduité
           </p>
         </div>
 
@@ -73,9 +94,8 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
             <span className="material-symbols-outlined text-primary text-xl">groups</span>
           </div>
           <p className="text-2xl sm:text-3xl font-black text-primary mt-2">{totalStudents}</p>
-          <div className="flex items-center gap-1 mt-2 text-[11px] text-success font-semibold">
-            <span className="material-symbols-outlined text-sm">trending_up</span>
-            <span>+4.2% vs année 2024-2025</span>
+          <div className="flex items-center gap-1 mt-2 text-[11px] text-on-surface-variant">
+            <span>Élèves inscrits dans l’école</span>
           </div>
         </Card>
 
@@ -85,21 +105,21 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
             <span className="text-xs font-bold uppercase text-on-surface-variant">Taux d'Assiduité</span>
             <span className="material-symbols-outlined text-success text-xl">fact_check</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-success mt-2">{attendanceRate}%</p>
+          <p className="text-2xl sm:text-3xl font-black text-success mt-2">{attendanceRate !== null ? `${attendanceRate}%` : '—'}</p>
           <div className="flex items-center gap-1 mt-2 text-[11px] text-on-surface-variant">
-            <span>Présence moyenne de la semaine</span>
+            <span>Part des présences enregistrées</span>
           </div>
         </Card>
 
         {/* Metric 3: Tuition Collection */}
         <Card noPadding className="p-5 bg-surface-container-lowest border-l-4 border-l-secondary-container">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-on-surface-variant">Recouvrement Tranche 2</span>
+            <span className="text-xs font-bold uppercase text-on-surface-variant">Recouvrement des frais</span>
             <span className="material-symbols-outlined text-secondary-container text-xl">payments</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-primary mt-2">84.6%</p>
+          <p className="text-2xl sm:text-3xl font-black text-primary mt-2">{collectionRate !== null ? `${collectionRate}%` : '—'}</p>
           <div className="flex items-center gap-1 mt-2 text-[11px] text-on-surface-variant">
-            <span>$412,500 encaissés sur $487,500</span>
+            <span>{billedUSD > 0 ? `$${paidUSD.toLocaleString()} encaissés sur $${billedUSD.toLocaleString()}` : 'Aucune facture émise'}</span>
           </div>
         </Card>
 
@@ -124,7 +144,7 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
         <div className="lg:col-span-2 space-y-6">
           <Card
             title="Derniers Dossiers de Candidature Soumis"
-            subtitle="Admissions en ligne pour l'année 2025 - 2026"
+            subtitle="Admissions en ligne reçues par l'école"
             action={
               <Link to="/direction/applications" className="text-xs font-bold text-primary hover:underline">
                 Voir Tous les Dossiers →
@@ -211,8 +231,8 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
                   <span className="material-symbols-outlined text-2xl">sms</span>
                 </div>
                 <div>
-                  <h4 className="font-bold text-xs text-on-surface">Alertes SMS Parents</h4>
-                  <p className="text-[10px] text-on-surface-variant mt-0.5">Règles d’envoi automatique</p>
+                  <h4 className="font-bold text-xs text-on-surface">Notifications parents</h4>
+                  <p className="text-[10px] text-on-surface-variant mt-0.5">Aperçu des messages prévus</p>
                 </div>
               </Link>
             </div>
@@ -243,19 +263,15 @@ export const DirectionDashboardPage: React.FC<DirectionDashboardPageProps> = () 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-outline-variant/60">
                 <span className="text-on-surface-variant">Classes Actives :</span>
-                <span className="font-bold text-primary">28 classes</span>
+                <span className="font-bold text-primary">{classCount} classe{classCount > 1 ? 's' : ''}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-outline-variant/60">
                 <span className="text-on-surface-variant">Enseignants Titulaires :</span>
-                <span className="font-bold text-primary">94 professeurs</span>
+                <span className="font-bold text-primary">{teacherCount} enseignant{teacherCount > 1 ? 's' : ''}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-outline-variant/60">
                 <span className="text-on-surface-variant">Moyenne Générale École :</span>
-                <span className="font-bold text-success">74.2%</span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span className="text-on-surface-variant">Taux de Rétention :</span>
-                <span className="font-bold text-primary">98.8%</span>
+                <span className="font-bold text-success">{schoolAverage !== null ? `${schoolAverage}%` : '—'}</span>
               </div>
             </div>
           </Card>

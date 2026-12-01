@@ -7,6 +7,7 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
 export interface ParentMessagesPageProps {}
@@ -18,25 +19,59 @@ export const ParentMessagesPage: React.FC<ParentMessagesPageProps> = () => {
   const [isComposing, setIsComposing] = useState(false);
   const [newSubject, setNewSubject] = useState('');
   const [newBody, setNewBody] = useState('');
+  const [contacts, setContacts] = useState<{ id: string; name: string; role: string }[]>([]);
+  const [isSending, setIsSending] = useState(false);
   const { notify } = useNotification();
+  const { currentUser } = useAuth();
+
+  const loadMessages = async () => {
+    const [data, people] = await Promise.all([messageService.getMessages(), messageService.getContacts()]);
+    setMessages(data);
+    setContacts(people);
+  };
 
   useEffect(() => {
     const fetch = async () => {
       setLoading(true);
-      const data = await messageService.getMessages('parent-1');
-      setMessages(data);
-      setLoading(false);
+      try {
+        await loadMessages();
+      } finally {
+        setLoading(false);
+      }
     };
     fetch();
   }, []);
 
-  const handleSend = (e: React.FormEvent) => {
+  // Le message est adressé au secrétariat de l'école (à défaut, à la direction)
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSubject || !newBody) return;
-    setIsComposing(false);
-    notify('success', 'Message Envoyé', 'Votre message a été transmis au secrétariat du Collège Boboto.');
-    setNewSubject('');
-    setNewBody('');
+    if (!newSubject || !newBody || !currentUser) return;
+    const recipient = contacts.find(c => c.role === 'secretariat') || contacts[0];
+    if (!recipient) {
+      notify('error', 'Envoi impossible', 'Aucun destinataire n’est disponible à l’école pour le moment.');
+      return;
+    }
+    setIsSending(true);
+    try {
+      await messageService.sendMessage({
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        senderRole: 'parent',
+        recipientId: recipient.id,
+        recipientName: recipient.name,
+        subject: newSubject,
+        body: newBody
+      });
+      await loadMessages();
+      setIsComposing(false);
+      setNewSubject('');
+      setNewBody('');
+      notify('success', 'Message envoyé', `Votre message a été transmis à ${recipient.name}.`);
+    } catch (err: any) {
+      notify('error', 'Envoi impossible', err?.message || 'Le message n’a pas pu être envoyé.');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   if (loading) return <LoadingSpinner message="Chargement des messages..." />;
@@ -145,7 +180,7 @@ export const ParentMessagesPage: React.FC<ParentMessagesPageProps> = () => {
             <Button variant="outline" type="button" onClick={() => setIsComposing(false)}>
               Annuler
             </Button>
-            <Button variant="primary" type="submit" icon="send">
+            <Button variant="primary" type="submit" icon="send" isLoading={isSending}>
               Envoyer
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { RDC_26_PROVINCES, RdcProvince } from '../../data/rdcGeography';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
+import { schoolService } from '../../services/api';
 
 export interface SchoolOnboardingPageProps {}
 
@@ -67,14 +68,9 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
 
   // ── Étape 2 : Coordonnées de paiement pré-enregistrées ──
-  const [paymentProvider, setPaymentProvider] = useState<'mpesa' | 'orange' | 'airtel' | 'card' | 'bank'>('mpesa');
-  const [paymentPhone, setPaymentPhone] = useState('+243 81 234 5678');
+  const [paymentProvider, setPaymentProvider] = useState<'mpesa' | 'orange' | 'airtel'>('mpesa');
+  const [paymentPhone, setPaymentPhone] = useState('');
   const [paymentAccountName, setPaymentAccountName] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [bankName, setBankName] = useState('Rawbank RDC');
-  const [bankIban, setBankIban] = useState('');
 
   // ── Étape 3 : Localisation dans les 26 Provinces de RDC & École ──
   const [selectedProvinceName, setSelectedProvinceName] = useState<string>('Kinshasa');
@@ -137,7 +133,6 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
 
       // 2. Create School Tenant and link User (via RPC to bypass RLS bootstrap issues)
       // Only send payment_phone for mobile money providers
-      const mobileProviders = ['mpesa', 'orange', 'airtel'];
       const { data: schoolId, error: rpcError } = await supabase.rpc('create_school_with_admin', {
         p_school_name: schoolName,
         p_city: selectedCityOrTown === 'OTHER' ? customCity : selectedCityOrTown,
@@ -150,9 +145,16 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
         p_admin_name: adminFullName,
         p_admin_phone: adminPhone,
         p_admin_title: adminTitle,
-        p_payment_phone: mobileProviders.includes(paymentProvider) ? paymentPhone : null
+        p_payment_phone: paymentPhone.trim()
       });
       if (rpcError) throw rpcError;
+
+      // Opérateur et nom du bénéficiaire : affichés aux parents pour qu'ils vérifient le destinataire
+      try {
+        await schoolService.updateMySchool({ paymentProvider, paymentAccountName: paymentAccountName.trim() } as any);
+      } catch (detailsError) {
+        console.error('Détails de paiement non enregistrés :', detailsError);
+      }
 
       if (authData.user) {
         await refreshProfile(authData.user.id);
@@ -572,51 +574,42 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
             <div className="border-b border-outline-variant pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-black text-primary flex items-center gap-2">
-                  <span className="material-symbols-outlined text-secondary-container">lock_person</span>
-                  <span>2. Enregistrement Sécurisé des Coordonnées de Paiement</span>
+                  <span className="material-symbols-outlined text-secondary-container">account_balance_wallet</span>
+                  <span>2. Compte de réception des paiements</span>
                 </h2>
                 <p className="text-xs text-on-surface-variant mt-1">
-                  Activez votre <strong>essai gratuit de 1 trimestre (90 jours)</strong>. Aucun prélèvement aujourd'hui.
+                  Les parents paieront vos frais (dossier d'inscription, minerval) directement à ce numéro Mobile Money.
+                  Aucune carte bancaire ni compte bancaire n'est demandé.
                 </p>
               </div>
               <Badge variant="success" size="md" className="font-extrabold text-xs">
-                Montant Débité Aujourd'hui : $0.00 USD
+                Aucun paiement demandé aujourd'hui
               </Badge>
             </div>
 
-            {/* Recap Banner */}
-            <div className="p-5 bg-primary-fixed/20 border border-primary/20 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-on-surface-variant block">Formule Sélectionnée :</span>
-                <p className="font-black text-primary text-base">{selectedPlan.name} ({selectedPlan.capacityRange})</p>
-                <p className="text-on-surface-variant">${billingCycle === 'annual' ? selectedPlan.annualPriceUSD : selectedPlan.monthlyPriceUSD} USD / mois après la fin de la période d'essai</p>
-              </div>
-              <div className="text-right">
-                <Badge variant="warning" size="md" icon="event">
-                  Première Échéance : dans 90 Jours
-                </Badge>
-              </div>
+            <div className="p-5 bg-primary-fixed/20 border border-primary/20 rounded-lg">
+              <span className="text-[10px] uppercase font-bold text-on-surface-variant block">Formule sélectionnée :</span>
+              <p className="font-black text-primary text-base">{selectedPlan.name} ({selectedPlan.capacityRange})</p>
+              <p className="text-xs text-on-surface-variant mt-1">
+                Période d'essai gratuite de 90 jours annoncée. La facturation des abonnements n'est pas encore activée.
+              </p>
             </div>
 
-            {/* Payment Method Selector */}
             <div className="space-y-3">
               <label className="text-xs font-bold uppercase text-on-surface-variant block">
-                Choisissez votre canal de règlement pré-enregistré :
+                Opérateur Mobile Money de l'école :
               </label>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 {[
                   { id: 'mpesa', name: 'M-Pesa (Vodacom)', icon: 'phone_android' },
                   { id: 'orange', name: 'Orange Money', icon: 'phone_iphone' },
-                  { id: 'airtel', name: 'Airtel Money', icon: 'smartphone' },
-                  { id: 'card', name: 'Carte Visa / MC', icon: 'credit_card' },
-                  { id: 'bank', name: 'Banque RDC (Rawbank...)', icon: 'account_balance' },
+                  { id: 'airtel', name: 'Airtel Money', icon: 'smartphone' }
                 ].map(m => (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setPaymentProvider(m.id as any)}
-                    className={`p-4 rounded-md border-2 font-bold text-left flex flex-col items-center justify-center text-center gap-2 transition-all ${
+                    onClick={() => setPaymentProvider(m.id as 'mpesa' | 'orange' | 'airtel')}
+                    className={`p-4 rounded-md border-2 font-bold text-left flex flex-col items-center justify-center text-center gap-1 transition-all ${
                       paymentProvider === m.id
                         ? 'border-primary bg-primary-fixed/40 text-primary shadow-xs ring-2 ring-primary/20'
                         : 'border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
@@ -629,80 +622,28 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
               </div>
             </div>
 
-            {/* Input details */}
-            {(paymentProvider === 'mpesa' || paymentProvider === 'orange' || paymentProvider === 'airtel') && (
-              <div className="p-5 bg-surface-container-low rounded-lg border border-outline-variant space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label={`Numéro Téléphone / Compte Marchand ${paymentProvider.toUpperCase()} *`}
-                    placeholder="+243 81 234 5678"
-                    value={paymentPhone}
-                    onChange={e => setPaymentPhone(e.target.value)}
-                    required
-                  />
-                  <Input
-                    label="Nom du Titulaire du Compte (Direction / Gestionnaire) *"
-                    placeholder="ex: Collège Boboto / Direction"
-                    value={paymentAccountName}
-                    onChange={e => setPaymentAccountName(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            )}
-
-            {paymentProvider === 'card' && (
-              <div className="p-5 bg-surface-container-low rounded-lg border border-outline-variant space-y-4">
-                <Input
-                  label="Numéro de Carte Bancaire (Visa / Mastercard) *"
-                  placeholder="4000 1234 5678 9010"
-                  value={cardNumber}
-                  onChange={e => setCardNumber(e.target.value)}
-                  required
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    label="Date d'Expiration (MM/AA) *"
-                    placeholder="08/28"
-                    value={cardExpiry}
-                    onChange={e => setCardExpiry(e.target.value)}
-                    required
-                  />
-                  <Input
-                    label="Code CVV (3 chiffres au dos) *"
-                    placeholder="123"
-                    type="password"
-                    value={cardCvv}
-                    onChange={e => setCardCvv(e.target.value)}
-                    required
-                  />
-                </div>
-                <p className="text-[11px] text-on-surface-variant flex items-start gap-1.5 mt-3 p-3 bg-warning-container/30 border border-warning/20 rounded">
-                  <span className="material-symbols-outlined text-warning text-sm mt-0.5 shrink-0">info</span>
-                  <span>Le paiement par carte bancaire sera activé prochainement lors de l'intégration d'un prestataire certifié. Pour l'instant, veuillez privilégier le <strong>Mobile Money</strong> (M-Pesa, Orange Money ou Airtel Money).</span>
-                </p>
-              </div>
-            )}
-
-            {paymentProvider === 'bank' && (
-              <div className="p-5 bg-surface-container-low rounded-lg border border-outline-variant space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Select
-                    label="Établissement Bancaire Partenaire RDC *"
-                    options={['Rawbank RDC', 'Equity BCDC', 'Trust Merchant Bank (TMB)', 'Ecobank RDC', 'Sofibanque', 'Afriland First Bank']}
-                    value={bankName}
-                    onChange={e => setBankName(e.target.value)}
-                  />
-                  <Input
-                    label="Numéro de Compte / IBAN de l'École *"
-                    placeholder="CD68 0001 0000 1234 5678 90"
-                    value={bankIban}
-                    onChange={e => setBankIban(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            )}
+            <div className="p-5 bg-surface-container-low rounded-lg border border-outline-variant space-y-4">
+              <Input
+                label="Numéro Mobile Money qui recevra les paiements *"
+                placeholder="Ex. : +243 99 000 0000"
+                icon="call"
+                value={paymentPhone}
+                onChange={e => setPaymentPhone(e.target.value)}
+                required
+              />
+              <Input
+                label="Nom du titulaire du compte (tel qu'affiché par l'opérateur) *"
+                placeholder="Ex. : Institut Mwanga d'Uvira"
+                icon="badge"
+                value={paymentAccountName}
+                onChange={e => setPaymentAccountName(e.target.value)}
+                required
+              />
+              <p className="text-[11px] text-on-surface-variant">
+                Ce numéro et ce nom seront affichés aux parents au moment de payer. Vérifiez-les avec soin : ils servent
+                aussi à protéger les familles contre les fraudes.
+              </p>
+            </div>
 
             <div className="flex justify-between pt-6 border-t border-outline-variant">
               <Button variant="outline" type="button" onClick={() => setStep(1)} icon="arrow_back">
@@ -713,8 +654,8 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
                 size="lg"
                 type="button"
                 onClick={() => {
-                  if (!paymentPhone && !cardNumber && !bankIban) {
-                    notify('warning', 'Coordonnées Requises', 'Veuillez enregistrer votre moyen de règlement.');
+                  if (paymentPhone.replace(/\D/g, '').length < 9 || paymentAccountName.trim().length < 3) {
+                    notify('warning', 'Coordonnées requises', 'Renseignez le numéro Mobile Money et le nom du titulaire du compte.');
                     return;
                   }
                   setStep(3);
@@ -899,8 +840,8 @@ export const SchoolOnboardingPage: React.FC<SchoolOnboardingPageProps> = () => {
                   <p className="font-black text-primary text-base">{selectedPlan.name}</p>
                   <p className="text-on-surface">Capacité : {selectedPlan.capacityRange}</p>
                   <div className="pt-2 border-t border-outline-variant flex items-center justify-between">
-                    <span className="font-mono text-primary font-bold">Règlement : {paymentProvider.toUpperCase()} ({paymentPhone})</span>
-                    <Badge variant="success" size="sm" className="font-bold">1 Trimestre : $0.00</Badge>
+                    <span className="font-mono text-primary font-bold">Paiements des parents : {paymentProvider.toUpperCase()} ({paymentPhone})</span>
+                    <Badge variant="success" size="sm" className="font-bold">Essai : aucun paiement demandé</Badge>
                   </div>
                 </div>
               </div>

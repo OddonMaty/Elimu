@@ -1,6 +1,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
+// Expéditeur : adresse d'un domaine vérifié chez Resend (ex. « Elimu <no-reply@votre-domaine> »).
+// Sans domaine vérifié, l'expéditeur de test de Resend n'envoie qu'au propriétaire du compte.
+const EMAIL_FROM = Deno.env.get('EMAIL_FROM') || 'Elimu School Manager <onboarding@resend.dev>';
+
+// Les noms saisis par les utilisateurs sont insérés dans le HTML : on les échappe.
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,17 +47,17 @@ serve(async (req) => {
         // TODO: En production, remplacez cette adresse de test ('onboarding@resend.dev') 
         // par une adresse sur votre domaine vérifié (ex: 'no-reply@elimu.cd') 
         // après l'avoir configuré dans Resend > Domains.
-        from: 'Elimu School Manager <onboarding@resend.dev>',
+        from: EMAIL_FROM,
         to: email,
         subject: `Invitation à rejoindre ${schoolName} sur Elimu`,
         html: `
           <div style="font-family: sans-serif; max-w-md; margin: 0 auto; color: #333;">
             <h2 style="color: #4F46E5;">Bienvenue sur Elimu !</h2>
-            <p>Bonjour ${name},</p>
-            <p>L'établissement <strong>${schoolName}</strong> vous invite à rejoindre son espace en tant que <strong>${roleName}</strong>.</p>
+            <p>Bonjour ${escapeHtml(name)},</p>
+            <p>L'établissement <strong>${escapeHtml(schoolName)}</strong> vous invite à rejoindre son espace en tant que <strong>${escapeHtml(roleName)}</strong>.</p>
             <div style="background-color: #F3F4F6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
               <p style="margin: 0; font-size: 14px; text-transform: uppercase; color: #6B7280; font-weight: bold;">Votre code d'activation</p>
-              <p style="margin: 10px 0 0 0; font-size: 32px; font-weight: 900; letter-spacing: 4px; color: #111827;">${code}</p>
+              <p style="margin: 10px 0 0 0; font-size: 32px; font-weight: 900; letter-spacing: 4px; color: #111827;">${escapeHtml(code)}</p>
             </div>
             <p style="text-align: center;">
               <a href="${activationUrl}" style="display: inline-block; background-color: #4F46E5; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold;">

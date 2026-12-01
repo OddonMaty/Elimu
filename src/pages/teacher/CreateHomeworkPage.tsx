@@ -59,7 +59,7 @@ export const CreateHomeworkPage: React.FC<CreateHomeworkPageProps> = () => {
           Créer un Nouveau Devoir / Travail à Domicile
         </h1>
         <p className="text-xs text-on-surface-variant">
-          Assignez un travail et notifiez automatiquement les élèves et leurs parents via SMS/WhatsApp
+          Assignez un travail : il apparaît dans le cahier de textes des parents de la classe
         </p>
       </div>
 

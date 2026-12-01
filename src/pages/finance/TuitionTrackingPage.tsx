@@ -37,11 +37,20 @@ export const TuitionTrackingPage: React.FC<TuitionTrackingPageProps> = () => {
     return matchesSearch && matchesTranche;
   });
 
+  // Chiffres calculés à partir des factures réelles
+  const paidInvoices = invoices.filter(i => i.status === 'PAYE');
+  const openInvoices = invoices.filter(i => i.status === 'EN_ATTENTE' || i.status === 'EN_RETARD');
+  const paidUSD = paidInvoices.reduce((sum, i) => sum + Number(i.amountUSD || 0), 0);
+  const paidCDF = paidInvoices.reduce((sum, i) => sum + Number(i.amountCDF || 0), 0);
+  const openUSD = openInvoices.reduce((sum, i) => sum + Number(i.amountUSD || 0), 0);
+  const collectionRate = paidUSD + openUSD > 0 ? Math.round((paidUSD / (paidUSD + openUSD)) * 100) : null;
+  const declaredCount = openInvoices.filter(i => i.paymentDeclaredAt).length;
+
   const handleCashPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedInvoice) return;
 
-    await financeService.payInvoice(selectedInvoice.id, paymentMethod);
+    await financeService.payInvoice(selectedInvoice.id, paymentMethod, selectedInvoice.paymentDeclaredReference || undefined);
     setInvoices(prev => prev.map(i => i.id === selectedInvoice.id ? { ...i, status: 'PAYE', paymentMethod: paymentMethod as any, paymentDate: new Date().toISOString().split('T')[0] } : i));
     setSelectedInvoice(null);
     notify('success', 'Paiement Encaissé', `Le versement de $${cashAmount} USD pour ${selectedInvoice.studentName} a été validé.`);
@@ -71,18 +80,18 @@ export const TuitionTrackingPage: React.FC<TuitionTrackingPageProps> = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card noPadding className="p-4 bg-surface-container-lowest border-l-4 border-l-success">
           <span className="text-[10px] uppercase font-bold text-on-surface-variant block">Total Encaissé</span>
-          <span className="text-2xl font-black text-success mt-1 block">$1,450.00 USD</span>
-          <span className="text-[10px] text-on-surface-variant">4,132,500 FC enregistrés</span>
+          <span className="text-2xl font-black text-success mt-1 block">${paidUSD.toLocaleString()} USD</span>
+          <span className="text-[10px] text-on-surface-variant">{paidCDF.toLocaleString()} FC enregistrés</span>
         </Card>
         <Card noPadding className="p-4 bg-surface-container-lowest border-l-4 border-l-secondary-container">
           <span className="text-[10px] uppercase font-bold text-on-surface-variant block">En Attente de Recouvrement</span>
-          <span className="text-2xl font-black text-primary mt-1 block">$250.00 USD</span>
-          <span className="text-[10px] text-on-surface-variant">1 facture en cours</span>
+          <span className="text-2xl font-black text-primary mt-1 block">${openUSD.toLocaleString()} USD</span>
+          <span className="text-[10px] text-on-surface-variant">{openInvoices.length} facture(s) en cours{declaredCount > 0 ? ` · ${declaredCount} paiement(s) à valider` : ''}</span>
         </Card>
         <Card noPadding className="p-4 bg-surface-container-lowest border-l-4 border-l-primary">
           <span className="text-[10px] uppercase font-bold text-on-surface-variant block">Taux d'Apurement</span>
-          <span className="text-2xl font-black text-primary mt-1 block">85.3%</span>
-          <span className="text-[10px] text-success font-semibold">Dans les délais fixés</span>
+          <span className="text-2xl font-black text-primary mt-1 block">{collectionRate !== null ? `${collectionRate}%` : '—'}</span>
+          <span className="text-[10px] text-on-surface-variant">Part encaissée du montant facturé</span>
         </Card>
       </div>
 
@@ -146,17 +155,22 @@ export const TuitionTrackingPage: React.FC<TuitionTrackingPageProps> = () => {
                         <span className="font-bold text-on-surface block">{inv.paymentMethod}</span>
                         <span className="text-[10px] font-mono">{inv.paymentDate}</span>
                       </>
+                    ) : inv.paymentDeclaredAt ? (
+                      <>
+                        <span className="font-bold text-primary block">Déclaré : {inv.paymentDeclaredMethod}</span>
+                        <span className="text-[10px] font-mono">Réf. {inv.paymentDeclaredReference}</span>
+                      </>
                     ) : (
                       <span className="text-warning font-semibold">Échéance: {inv.dueDate}</span>
                     )}
                   </td>
                   <td className="p-3.5">
                     <Badge variant={inv.status === 'PAYE' ? 'success' : 'warning'} size="sm" dot>
-                      {inv.status === 'PAYE' ? 'Encaissé' : 'En attente'}
+                      {inv.status === 'PAYE' ? 'Encaissé' : inv.paymentDeclaredAt ? 'À valider' : 'En attente'}
                     </Badge>
                   </td>
                   <td className="p-3.5 text-right">
-                    {inv.status === 'EN_ATTENTE' ? (
+                    {inv.status === 'EN_ATTENTE' || inv.status === 'EN_RETARD' ? (
                       <Button
                         variant="accent"
                         size="sm"
@@ -164,9 +178,10 @@ export const TuitionTrackingPage: React.FC<TuitionTrackingPageProps> = () => {
                         onClick={() => {
                           setSelectedInvoice(inv);
                           setCashAmount(inv.amountUSD.toString());
+                          if (inv.paymentDeclaredMethod) setPaymentMethod(`${inv.paymentDeclaredMethod} RDC`);
                         }}
                       >
-                        Encaisser
+                        {inv.paymentDeclaredAt ? 'Valider le paiement' : 'Encaisser'}
                       </Button>
                     ) : (
                       <Button variant="ghost" size="sm" icon="receipt" title="Voir reçu">

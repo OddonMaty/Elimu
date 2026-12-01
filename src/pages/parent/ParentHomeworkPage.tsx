@@ -4,29 +4,41 @@ import { Homework } from '../../types';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
+import { useSelectedChild } from '../../hooks/useSelectedChild';
+import { ChildSwitcher, NoChildNotice } from '../../components/parent/ChildSwitcher';
 
 export interface ParentHomeworkPageProps {}
 
 export const ParentHomeworkPage: React.FC<ParentHomeworkPageProps> = () => {
   const [homeworks, setHomeworks] = useState<Homework[]>([]);
   const [loading, setLoading] = useState(true);
+  const { selected, loading: childLoading } = useSelectedChild();
 
   useEffect(() => {
+    if (childLoading) return;
+    if (!selected) {
+      setLoading(false);
+      return;
+    }
     const fetch = async () => {
       setLoading(true);
-      const data = await homeworkService.getHomeworks('ALL');
-      setHomeworks(data);
-      setLoading(false);
+      try {
+        setHomeworks(await homeworkService.getHomeworks(selected.className));
+      } finally {
+        setLoading(false);
+      }
     };
     fetch();
-  }, []);
+  }, [selected?.id, childLoading]);
 
-  if (loading) return <LoadingSpinner message="Chargement des devoirs..." />;
+  if (loading || childLoading) return <LoadingSpinner message="Chargement des devoirs..." />;
+  if (!selected) return <NoChildNotice />;
 
   const today = new Date();
 
   return (
     <div className="space-y-6 pb-16">
+      <ChildSwitcher />
       <div>
         <h1 className="text-2xl font-black text-primary tracking-tight">
           Cahier de Textes — Devoirs & Travaux à Domicile

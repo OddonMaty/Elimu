@@ -77,12 +77,35 @@ const toSnakeCase = (obj: any): any => {
 };
 
 
+// Code renvoyé par PostgREST quand .single() ne trouve aucune ligne
+const isNotFound = (error: any): boolean => error?.code === 'PGRST116';
+
+export interface SubscriptionPlanInfo {
+  id: string;
+  name: string;
+  monthlyPriceUsd: number;
+  annualPriceUsd: number;
+  capacityRange?: string;
+}
+
+export const planService = {
+  // Plans d'abonnement (lecture publique)
+  getPlans: async (): Promise<SubscriptionPlanInfo[]> => {
+    if (supabase) {
+      const { data, error } = await supabase.from('subscription_plans').select('*').order('monthly_price_usd');
+      if (error) throw error;
+      return toCamelCase(data || []) as SubscriptionPlanInfo[];
+    }
+    return [];
+  }
+};
+
 export const schoolService = {
   getSchools: async (): Promise<School[]> => {
     if (supabase) {
       const { data, error } = await supabase.from('schools').select('*');
       if (!error && data) return toCamelCase(data) as School[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     return getStored<School[]>('schools', MOCK_SCHOOLS);
   },
@@ -90,7 +113,8 @@ export const schoolService = {
     if (supabase) {
       const { data, error } = await supabase.from('schools').select('*').eq('id', id).single();
       if (!error && data) return toCamelCase(data) as School;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error && !isNotFound(error)) throw error;
+      return undefined;
     }
     const list = getStored<School[]>('schools', MOCK_SCHOOLS);
     return list.find(s => s.id === id);
@@ -99,7 +123,7 @@ export const schoolService = {
     if (supabase) {
       const { data, error } = await supabase.from('schools').select('*').in('id', ids);
       if (!error && data) return toCamelCase(data) as School[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     const list = getStored<School[]>('schools', MOCK_SCHOOLS);
     return list.filter(s => ids.includes(s.id));
@@ -111,7 +135,9 @@ export const schoolService = {
       if (schoolId) {
         const { data, error } = await supabase.from('schools').select('*').eq('id', schoolId).single();
         if (!error && data) return toCamelCase(data) as School;
+        if (error && !isNotFound(error)) throw error;
       }
+      return undefined;
     }
     const list = getStored<School[]>('schools', MOCK_SCHOOLS);
     return list[0];
@@ -144,7 +170,7 @@ export const studentService = {
       }
       const { data, error } = await query;
       if (!error && data) return toCamelCase(data) as Student[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     
     const list = getStored<Student[]>('students', MOCK_STUDENTS);
@@ -157,7 +183,8 @@ export const studentService = {
     if (supabase) {
       const { data, error } = await supabase.from('students').select('*').eq('id', id).single();
       if (!error && data) return toCamelCase(data) as Student;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error && !isNotFound(error)) throw error;
+      return undefined;
     }
     const list = getStored<Student[]>('students', MOCK_STUDENTS);
     return list.find(s => s.id === id);
@@ -173,7 +200,7 @@ export const studentService = {
       const toInsert = toSnakeCase({ ...studentRest, ...(isUuid ? { parentId } : {}), schoolId });
       const { data, error } = await supabase.from('students').insert(toInsert).select().single();
       if (!error && data) return toCamelCase(data) as Student;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
 
@@ -192,7 +219,7 @@ export const studentService = {
       const toUpdate = toSnakeCase(updates);
       const { data, error } = await supabase.from('students').update(toUpdate).eq('id', id).select().single();
       if (!error && data) return toCamelCase(data) as Student;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
 
@@ -218,7 +245,7 @@ export const staffService = {
 };
 
 export const gradeService = {
-  getReportCardByStudentId: async (studentId: string): Promise<ReportCard> => {
+  getReportCardByStudentId: async (studentId: string): Promise<ReportCard | null> => {
     if (supabase) {
       const { data, error } = await supabase.from('report_cards').select('*, course_grades(*)').eq('student_id', studentId).order('created_at', { ascending: false }).limit(1).single();
       if (!error && data) {
@@ -228,13 +255,14 @@ export const gradeService = {
          result.grades = toCamelCase(grades) as CourseGrade[];
          return result;
       }
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error && !isNotFound(error)) throw error;
+      return null;
     }
     const custom = getStored<ReportCard | null>(`report_${studentId}`, null);
     if (custom) return custom;
     return { ...MOCK_REPORT_CARD_GLODY, studentId };
   },
-  getReportCard: async (studentId: string): Promise<ReportCard> => {
+  getReportCard: async (studentId: string): Promise<ReportCard | null> => {
     return gradeService.getReportCardByStudentId(studentId);
   },
   saveGrades: async (studentId: string, reportCard: ReportCard): Promise<void> => {
@@ -295,7 +323,7 @@ export const attendanceService = {
       
       const { data, error } = await query;
       if (!error && data) return toCamelCase(data) as AttendanceRecord[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
 
     let list = getStored<AttendanceRecord[]>('attendance', MOCK_ATTENDANCE);
@@ -307,7 +335,7 @@ export const attendanceService = {
     if (supabase) {
       const { data, error } = await supabase.from('attendance_records').select('*').eq('student_id', studentId);
       if (!error && data) return toCamelCase(data) as AttendanceRecord[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     const list = getStored<AttendanceRecord[]>('attendance', MOCK_ATTENDANCE);
     return list.filter(a => a.studentId === studentId);
@@ -338,12 +366,13 @@ export const attendanceService = {
   },
   submitJustification: async (id: string, reason: string, docUrl?: string): Promise<void> => {
     if (supabase) {
-      await supabase.from('attendance_records').update({
+      const { error } = await supabase.from('attendance_records').update({
         status: 'JUSTIFIE',
         justification_reason: reason,
         justification_status: 'EN_ATTENTE',
         document_url: docUrl
       }).eq('id', id);
+      if (error) throw error;
       return;
     }
     const list = getStored<AttendanceRecord[]>('attendance', MOCK_ATTENDANCE);
@@ -354,7 +383,8 @@ export const attendanceService = {
   },
   reviewJustification: async (id: string, status: 'VALIDE' | 'REJETE'): Promise<void> => {
     if (supabase) {
-      await supabase.from('attendance_records').update({ justification_status: status }).eq('id', id);
+      const { error } = await supabase.from('attendance_records').update({ justification_status: status }).eq('id', id);
+      if (error) throw error;
       return;
     }
     const list = getStored<AttendanceRecord[]>('attendance', MOCK_ATTENDANCE);
@@ -370,7 +400,7 @@ export const homeworkService = {
       if (className && className !== 'ALL') query = query.eq('class_name', className);
       const { data, error } = await query;
       if (!error && data) return toCamelCase(data) as Homework[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     let list = getStored<Homework[]>('homeworks', MOCK_HOMEWORKS);
     if (className && className !== 'ALL') list = list.filter(h => h.className === className);
@@ -383,7 +413,7 @@ export const homeworkService = {
       const toInsert = toSnakeCase({ ...hw, schoolId });
       const { data, error } = await supabase.from('homeworks').insert(toInsert).select().single();
       if (!error && data) return toCamelCase(data) as Homework;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<Homework[]>('homeworks', MOCK_HOMEWORKS);
@@ -397,7 +427,7 @@ export const homeworkService = {
       const nextStatus = hw?.submission_status === 'RENDU' ? 'A_FAIRE' : 'RENDU';
       const { data, error } = await supabase.from('homeworks').update({ submission_status: nextStatus }).eq('id', id).select().single();
       if (!error && data) return toCamelCase(data) as Homework;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<Homework[]>('homeworks', MOCK_HOMEWORKS);
@@ -420,11 +450,27 @@ export const financeService = {
       if (studentId) query = query.eq('student_id', studentId);
       const { data, error } = await query;
       if (!error && data) return toCamelCase(data) as TuitionInvoice[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     let list = getStored<TuitionInvoice[]>('invoices', MOCK_INVOICES);
     if (studentId) list = list.filter(i => i.studentId === studentId);
     return list;
+  },
+  // Le parent déclare un paiement Mobile Money ; l'école vérifie puis valide (payInvoice)
+  declarePayment: async (invoiceId: string, method: string, reference: string): Promise<void> => {
+    if (supabase) {
+      const { error } = await supabase.rpc('declare_invoice_payment', {
+        p_invoice_id: invoiceId,
+        p_method: method,
+        p_reference: reference
+      });
+      if (error) throw error;
+      return;
+    }
+    const list = getStored<TuitionInvoice[]>('invoices', MOCK_INVOICES);
+    setStored('invoices', list.map(i => i.id === invoiceId
+      ? { ...i, paymentDeclaredAt: new Date().toISOString(), paymentDeclaredMethod: method, paymentDeclaredReference: reference }
+      : i));
   },
   payInvoice: async (invoiceId: string, method: string, ref?: string): Promise<TuitionInvoice> => {
     if (supabase) {
@@ -435,7 +481,7 @@ export const financeService = {
         transaction_reference: ref || `PAY-${Date.now().toString().slice(-8)}`
       }).eq('id', invoiceId).select().single();
       if (!error && data) return toCamelCase(data) as TuitionInvoice;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<TuitionInvoice[]>('invoices', MOCK_INVOICES);
@@ -504,7 +550,7 @@ export const applicationService = {
     if (supabase) {
       const { data, error } = await supabase.from('application_dossiers').select('*');
       if (!error && data) return toCamelCase(data) as ApplicationDossier[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     return getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
   },
@@ -512,7 +558,8 @@ export const applicationService = {
     if (supabase) {
       const { data, error } = await supabase.from('application_dossiers').select('*').eq('id', id).single();
       if (!error && data) return toCamelCase(data) as ApplicationDossier;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error && !isNotFound(error)) throw error;
+      return undefined;
     }
     const list = getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
     return list.find(a => a.id === id);
@@ -558,7 +605,7 @@ export const applicationService = {
       if (reviewNotes !== undefined) updates.review_notes = reviewNotes;
       const { data, error } = await supabase.from('application_dossiers').update(updates).eq('id', id).select().single();
       if (!error && data) return toCamelCase(data) as ApplicationDossier;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
@@ -615,9 +662,18 @@ export const messageService = {
     if (supabase) {
       const { data, error } = await supabase.from('messages').select('*').order('timestamp', { ascending: false });
       if (!error && data) return toCamelCase(data) as Message[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     return getStored<Message[]>('messages', MOCK_MESSAGES);
+  },
+  // Personnes de l'école que l'on peut contacter (direction, secrétariat)
+  getContacts: async (): Promise<{ id: string; name: string; role: string }[]> => {
+    if (supabase) {
+      const { data, error } = await supabase.from('users').select('id, name, role').in('role', ['secretariat', 'direction']);
+      if (error) throw error;
+      return (data || []) as { id: string; name: string; role: string }[];
+    }
+    return [{ id: 'user-sec-1', name: 'Secrétariat', role: 'secretariat' }];
   },
   sendMessage: async (msg: Omit<Message, 'id' | 'timestamp' | 'read'>): Promise<Message> => {
     if (supabase) {
@@ -626,7 +682,7 @@ export const messageService = {
       const toInsert = toSnakeCase({ ...msg, schoolId, read: false });
       const { data, error } = await supabase.from('messages').insert(toInsert).select().single();
       if (!error && data) return toCamelCase(data) as Message;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<Message[]>('messages', MOCK_MESSAGES);
@@ -641,7 +697,7 @@ export const messageService = {
       replies.push({ senderName, body, timestamp: new Date().toISOString() });
       const { data, error } = await supabase.from('messages').update({ replies }).eq('id', id).select().single();
       if (!error && data) return toCamelCase(data) as Message;
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
       throw error;
     }
     const list = getStored<Message[]>('messages', MOCK_MESSAGES);
@@ -666,11 +722,11 @@ export const classService = {
           .select('id, name, level, stream')
           .eq('school_id', schoolId);
         if (!error && data) return toCamelCase(data) as ClassSection[];
-        if (error) console.error('Supabase error, falling back to mock data:', error);
+        if (error) throw error;
       } else {
         const { data, error } = await supabase.from('class_sections').select('*');
         if (!error && data) return toCamelCase(data) as ClassSection[];
-        if (error) console.error('Supabase error, falling back to mock data:', error);
+        if (error) throw error;
       }
     }
     const list = getStored<ClassSection[]>('classes', MOCK_CLASSES);
@@ -688,7 +744,7 @@ export const classService = {
       if (teacherId) query = query.eq('teacher_id', teacherId);
       const { data, error } = await query;
       if (!error && data) return toCamelCase(data) as ScheduleItem[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     let list = getStored<ScheduleItem[]>('schedule', MOCK_SCHEDULE_ITEMS);
     if (className && className !== 'ALL') list = list.filter(s => s.className === className);
@@ -773,7 +829,7 @@ export const invitationService = {
     if (supabase) {
       const { data, error } = await supabase.from('account_invitations').select('*').order('created_at', { ascending: false });
       if (!error && data) return toCamelCase(data) as AccountInvitation[];
-      if (error) console.error('Supabase error, falling back to mock data:', error);
+      if (error) throw error;
     }
     return getStored<AccountInvitation[]>('invitations', []);
   },

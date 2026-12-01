@@ -60,7 +60,7 @@ export const TeacherAttendancePage: React.FC<TeacherAttendancePageProps> = () =>
       notify(
         'success',
         'Appel Enregistré avec Succès !',
-        `Registre journalier du ${attendanceDate} sauvegardé (${absents} absent${absents > 1 ? 's' : ''}, alertes SMS transmises aux parents).`
+        `Registre journalier du ${attendanceDate} sauvegardé (${absents} absent${absents > 1 ? 's' : ''}, les parents peuvent le consulter dans leur espace).`
       );
     } catch {
       notify('error', 'Erreur', 'Impossible de sauvegarder le registre.');
@@ -88,7 +88,7 @@ export const TeacherAttendancePage: React.FC<TeacherAttendancePageProps> = () =>
             Appel de Présence & Registre Journalier
           </h1>
           <p className="text-xs text-on-surface-variant">
-            Pointage quotidien des élèves, gestion des retards et déclenchement instantané des SMS parents
+            Pointage quotidien des élèves et gestion des retards ; les parents consultent l’assiduité dans leur espace
           </p>
         </div>
 
