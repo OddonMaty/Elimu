@@ -36,6 +36,8 @@ export interface School {
   address: string;
   phone: string;
   paymentPhone?: string;
+  paymentAccountName?: string;
+  paymentProvider?: string;
   email: string;
   website?: string;
   foundedYear?: number;
@@ -176,6 +178,10 @@ export interface TuitionInvoice {
   paymentDate?: string;
   paymentMethod?: 'M-Pesa' | 'Orange Money' | 'Airtel Money' | 'Visa' | 'Espèces';
   transactionReference?: string;
+  // Déclaration de paiement par le parent, en attente de validation par l'école
+  paymentDeclaredAt?: string | null;
+  paymentDeclaredMethod?: string | null;
+  paymentDeclaredReference?: string | null;
 }
 
 export interface ApplicationDossier {

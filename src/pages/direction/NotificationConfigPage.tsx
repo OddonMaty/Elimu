@@ -24,7 +24,7 @@ export const NotificationConfigPage: React.FC<NotificationConfigPageProps> = () 
       title: 'Alerte Absence Non Justifiée',
       channel: 'SMS',
       trigger: 'Dès que l’élève est marqué ABSENT lors de l’appel du matin (08h00)',
-      template: 'Bonjour M/Mme {parent_name}. Votre enfant {student_name} est absent ce jour {date} au Collège Boboto. Merci de contacter le secrétariat.',
+      template: 'Bonjour M/Mme {parent_name}. Votre enfant {student_name} est absent ce jour {date} à {school_name}. Merci de contacter le secrétariat.',
       enabled: true
     },
     {
@@ -40,7 +40,7 @@ export const NotificationConfigPage: React.FC<NotificationConfigPageProps> = () 
       title: 'Rappel Échéance Frais Scolaires (Minerval)',
       channel: 'WhatsApp',
       trigger: '5 jours avant la date limite de paiement de la Tranche',
-      template: 'Rappel Collège Boboto : La Tranche 2 des frais scolaires pour {student_name} expire le {due_date}. Montant : {amount_usd}$. Paiement Mobile Money disponible via l’application.',
+      template: 'Rappel {school_name} : La Tranche 2 des frais scolaires pour {student_name} expire le {due_date}. Montant : {amount_usd}$. Paiement Mobile Money disponible via l’application.',
       enabled: true
     },
     {
@@ -80,13 +80,13 @@ export const NotificationConfigPage: React.FC<NotificationConfigPageProps> = () 
             Configuration des Notifications Automatiques aux Parents
           </h1>
           <p className="text-xs text-on-surface-variant">
-            Passerelle SMS & WhatsApp RDC (Vodacom, Orange, Airtel) pour l'assiduité, les notes et les frais
+            Aperçu des messages automatiques prévus pour les parents (assiduité, notes, frais). Aucun envoi automatique n’est actif pour le moment.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="success" size="md" icon="cell_tower">
-            Passerelle SMS RDC : Connectée (Crédit : 14 500 SMS)
+          <Badge variant="warning" size="md" icon="cell_tower">
+            Envoi SMS et WhatsApp : bientôt disponible
           </Badge>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export interface ToastNotification {
   id: string;
@@ -31,6 +31,20 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const dismiss = (id: string) => {
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
+
+  // Toute erreur non gérée (réseau, droits refusés, base indisponible) est montrée à l'utilisateur
+  // au lieu d'échouer en silence ou d'afficher des données de démonstration.
+  useEffect(() => {
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason: any = event.reason;
+      const message = (reason && (reason.message || reason.error_description)) || String(reason || 'Erreur inconnue');
+      console.error('Erreur non gérée :', reason);
+      notify('error', 'Une erreur est survenue', String(message).slice(0, 200));
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <NotificationContext.Provider value={{ notifications, notify, dismiss }}>

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { studentService, attendanceService, financeService, homeworkService } from '../../services/api';
+import { schoolService, attendanceService, financeService, homeworkService } from '../../services/api';
+import { useSelectedChild } from '../../hooks/useSelectedChild';
+import { ChildSwitcher, NoChildNotice } from '../../components/parent/ChildSwitcher';
 import { Student, AttendanceRecord, TuitionInvoice, Homework } from '../../types';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
@@ -14,38 +16,47 @@ export const ParentDashboardPage: React.FC<ParentDashboardPageProps> = () => {
   const [absences, setAbsences] = useState<AttendanceRecord[]>([]);
   const [invoices, setInvoices] = useState<TuitionInvoice[]>([]);
   const [homeworks, setHomeworks] = useState<Homework[]>([]);
+  const [schoolName, setSchoolName] = useState('');
   const [loading, setLoading] = useState(true);
+  const { selected, loading: childLoading } = useSelectedChild();
 
   useEffect(() => {
+    if (childLoading) return;
+    if (!selected) {
+      setStudent(null);
+      setLoading(false);
+      return;
+    }
     const fetch = async () => {
       setLoading(true);
-      const students = await studentService.getStudents();
-      const st = students[0]; // Simulate logged-in parent's child
-      setStudent(st);
-
-      const [att, inv, hw] = await Promise.all([
-        attendanceService.getStudentAttendance(st.id),
-        financeService.getInvoices(),
-        homeworkService.getHomeworks('ALL')
-      ]);
-
-      setAbsences(att.filter(a => a.status === 'ABSENT' || a.status === 'RETARD'));
-      setInvoices(inv.filter(i => i.studentName === `${st.lastName} ${st.firstName}`));
-      setHomeworks(hw.slice(0, 3));
-
-      setLoading(false);
+      try {
+        setStudent(selected);
+        const [att, inv, hw, school] = await Promise.all([
+          attendanceService.getStudentAttendance(selected.id),
+          financeService.getInvoices(selected.id),
+          homeworkService.getHomeworks(selected.className),
+          schoolService.getMySchool()
+        ]);
+        setAbsences(att.filter(a => a.status === 'ABSENT' || a.status === 'RETARD'));
+        setInvoices(inv);
+        setHomeworks(hw.slice(0, 3));
+        setSchoolName(school?.name || '');
+      } finally {
+        setLoading(false);
+      }
     };
     fetch();
-  }, []);
+  }, [selected?.id, childLoading]);
 
-  if (loading) return <LoadingSpinner message="Chargement du tableau de bord parent..." />;
-  if (!student) return null;
+  if (loading || childLoading) return <LoadingSpinner message="Chargement du tableau de bord parent..." />;
+  if (!student) return <NoChildNotice />;
 
   const unpaidInvoice = invoices.find(i => i.status === 'EN_ATTENTE');
   const avgPct = student.overallAverage;
 
   return (
     <div className="space-y-6 pb-16">
+      <ChildSwitcher />
       {/* Welcome Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#1b3b5f] text-white p-6 shadow-lg">
         <div className="relative z-10">
@@ -56,7 +67,7 @@ export const ParentDashboardPage: React.FC<ParentDashboardPageProps> = () => {
               className="w-16 h-16 rounded-full object-cover border-4 border-white/30 shadow-md"
             />
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-white/70">Portail Parent — Collège Boboto</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/70">Portail Parent{schoolName ? ` — ${schoolName}` : ''}</p>
               <h1 className="text-2xl font-black mt-0.5">
                 {student.lastName} {student.firstName}
               </h1>

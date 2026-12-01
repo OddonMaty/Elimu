@@ -6,31 +6,43 @@ import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
+import { useSelectedChild } from '../../hooks/useSelectedChild';
+import { ChildSwitcher, NoChildNotice } from '../../components/parent/ChildSwitcher';
 
 export interface ParentAbsencesPageProps {}
 
 export const ParentAbsencesPage: React.FC<ParentAbsencesPageProps> = () => {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const { selected, loading: childLoading } = useSelectedChild();
 
   useEffect(() => {
+    if (childLoading) return;
+    if (!selected) {
+      setLoading(false);
+      return;
+    }
     const fetch = async () => {
       setLoading(true);
-      const data = await attendanceService.getStudentAttendance('stud-1');
-      setRecords(data);
-      setLoading(false);
+      try {
+        setRecords(await attendanceService.getStudentAttendance(selected.id));
+      } finally {
+        setLoading(false);
+      }
     };
     fetch();
-  }, []);
+  }, [selected?.id, childLoading]);
 
   const absences = records.filter(r => r.status === 'ABSENT');
   const retards = records.filter(r => r.status === 'RETARD');
   const justifies = records.filter(r => r.status === 'JUSTIFIE');
 
-  if (loading) return <LoadingSpinner message="Chargement du registre d'assiduité..." />;
+  if (loading || childLoading) return <LoadingSpinner message="Chargement du registre d'assiduité..." />;
+  if (!selected) return <NoChildNotice />;
 
   return (
     <div className="space-y-6 pb-16">
+      <ChildSwitcher />
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-primary tracking-tight">

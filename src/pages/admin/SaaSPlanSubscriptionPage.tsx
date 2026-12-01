@@ -5,6 +5,7 @@ import { Badge } from '../../components/common/Badge';
 import { useNotification } from '../../context/NotificationContext';
 
 import { supabase } from '../../lib/supabaseClient';
+import { schoolService } from '../../services/api';
 
 export interface SaaSPlanSubscriptionPageProps {}
 
@@ -19,7 +20,8 @@ interface Plan {
 }
 
 export const SaaSPlanSubscriptionPage: React.FC<SaaSPlanSubscriptionPageProps> = () => {
-  const [currentPlan, setCurrentPlan] = useState('plan_medium');
+  const [currentPlan, setCurrentPlan] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { notify } = useNotification();
@@ -40,16 +42,31 @@ export const SaaSPlanSubscriptionPage: React.FC<SaaSPlanSubscriptionPageProps> =
           })));
         }
       }
+      try {
+        const school = await schoolService.getMySchool();
+        setCurrentPlan((school as any)?.subscriptionPlanId || '');
+      } catch (err) {
+        console.error('Plan actuel indisponible :', err);
+      }
       setIsLoading(false);
     };
     fetchPlans();
   }, []);
 
 
-  const handleUpgrade = (planId: string) => {
-    setCurrentPlan(planId);
+  // Enregistre le plan choisi par l'école. La facturation n'est pas encore activée : aucun débit n'a lieu.
+  const handleUpgrade = async (planId: string) => {
     const plan = plans.find(p => p.id === planId);
-    notify('success', 'Plan Mis à Jour !', `Votre établissement est maintenant sous le plan ${plan?.name} à $${plan?.price}/mois. Facturation déclenchée.`);
+    setIsSaving(true);
+    try {
+      await schoolService.updateMySchool({ subscriptionPlanId: planId } as any);
+      setCurrentPlan(planId);
+      notify('success', 'Plan enregistré', `Votre établissement a choisi le ${plan?.name}. La facturation n’est pas encore activée : vous n’êtes pas débité.`);
+    } catch (err: any) {
+      notify('error', 'Changement impossible', err?.message || 'Le plan n’a pas pu être enregistré.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (isLoading) {
@@ -71,8 +88,12 @@ export const SaaSPlanSubscriptionPage: React.FC<SaaSPlanSubscriptionPageProps> =
       <div className="flex items-center gap-3 p-4 rounded-xl bg-primary/10 border border-primary/30">
         <span className="material-symbols-outlined text-primary text-2xl">verified</span>
         <div>
-          <p className="font-bold text-sm text-primary">Plan Actuel : Premium</p>
-          <p className="text-xs text-on-surface-variant">Facturé mensuellement · Prochain renouvellement : 01/10/2026 · $149.00 USD</p>
+          <p className="font-bold text-sm text-primary">
+            {plans.find(p => p.id === currentPlan) ? `Plan choisi : ${plans.find(p => p.id === currentPlan)?.name}` : 'Aucun plan choisi'}
+          </p>
+          <p className="text-xs text-on-surface-variant">
+            La facturation des abonnements n’est pas encore activée : aucun paiement n’est demandé pour le moment.
+          </p>
         </div>
       </div>
 
@@ -126,9 +147,10 @@ export const SaaSPlanSubscriptionPage: React.FC<SaaSPlanSubscriptionPageProps> =
                 <Button
                   variant={plan.highlight ? 'accent' : 'primary'}
                   fullWidth
+                  isLoading={isSaving}
                   onClick={() => handleUpgrade(plan.id)}
                 >
-                  {plans.findIndex(p => p.id === plan.id) > plans.findIndex(p => p.id === currentPlan) ? 'Passer au Plan' : 'Rétrograder vers'} {plan.name}
+                  {!currentPlan ? 'Choisir le plan' : plans.findIndex(p => p.id === plan.id) > plans.findIndex(p => p.id === currentPlan) ? 'Passer au plan' : 'Revenir au plan'} {plan.name}
                 </Button>
               )}
             </Card>
