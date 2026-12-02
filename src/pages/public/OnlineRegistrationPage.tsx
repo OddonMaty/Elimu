@@ -150,6 +150,8 @@ export const OnlineRegistrationPage: React.FC<OnlineRegistrationPageProps> = () 
   const [parentName, setParentName] = useState('');
   const [parentPhone, setParentPhone] = useState('+243 ');
   const [parentEmail, setParentEmail] = useState('');
+  const [notifyEmail, setNotifyEmail] = useState(true);
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [birthCertFile, setBirthCertFile] = useState<File | null>(null);
   const [reportCardFile, setReportCardFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -263,7 +265,9 @@ export const OnlineRegistrationPage: React.FC<OnlineRegistrationPageProps> = () 
         previousSchool: previousSchool || 'École précédente non spécifiée',
         parentName,
         parentPhone,
-        parentEmail: parentEmail || 'non_renseigne@elimu.cd',
+        parentEmail: parentEmail.trim(),
+        notifyEmail: notifyEmail && parentEmail.trim().length > 0,
+        notifyWhatsapp,
         registrationFeePaid: false,
         documents: [
           { name: 'Acte de Naissance', url: birthCertUrl, status: 'EN_ATTENTE' },
@@ -445,6 +449,40 @@ export const OnlineRegistrationPage: React.FC<OnlineRegistrationPageProps> = () 
                   value={parentEmail}
                   onChange={e => setParentEmail(e.target.value)}
                 />
+              </div>
+
+              <div className="p-4 rounded-lg border border-outline-variant bg-surface-container-low space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Comment souhaitez-vous être informé(e) de la décision de l'école ?
+                </p>
+                <label className="flex items-start gap-3 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={notifyEmail}
+                    onChange={e => setNotifyEmail(e.target.checked)}
+                    disabled={parentEmail.trim().length === 0}
+                  />
+                  <span>
+                    Par <strong>e-mail</strong>
+                    {parentEmail.trim().length === 0 && <span className="text-on-surface-variant"> (renseignez une adresse e-mail pour l'activer)</span>}
+                  </span>
+                </label>
+                <label className="flex items-start gap-3 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={notifyWhatsapp}
+                    onChange={e => setNotifyWhatsapp(e.target.checked)}
+                  />
+                  <span>
+                    Par <strong>WhatsApp</strong> au {parentPhone || 'numéro indiqué ci-dessus'}. J'accepte de recevoir des messages
+                    de l'école et d'Elimu à propos de cette candidature.
+                  </span>
+                </label>
+                <p className="text-[11px] text-on-surface-variant">
+                  Ces messages concernent uniquement cette candidature. Vous pouvez aussi suivre votre dossier avec le numéro qui vous sera remis.
+                </p>
               </div>
 
               <div className="flex justify-between pt-4">

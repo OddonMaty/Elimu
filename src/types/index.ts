@@ -201,6 +201,12 @@ export interface ApplicationDossier {
   submissionDate: string;
   status: 'SOUMIS' | 'EN_EXAMEN' | 'APPROUVE' | 'REJETE';
   documents: { name: string; status?: 'VALIDE' | 'EN_ATTENTE'; url?: string }[];
+  // Consentements de notification donnés par le parent dans le formulaire
+  notifyEmail?: boolean;
+  notifyWhatsapp?: boolean;
+  // Déclaration de paiement des frais de dossier
+  paymentReference?: string | null;
+  paymentDeclaredAt?: string | null;
   reviewNotes?: string;
   registrationFeePaid: boolean;
 }

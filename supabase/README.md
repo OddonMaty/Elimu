@@ -11,7 +11,7 @@ Ne jamais mélanger les clés des deux projets. Les comptes de démonstration de
 
 ## Migrations
 
-`01` à `11` : migrations d'origine. `12` à `14` : durcissement de la sécurité (cette branche).
+`01` à `11` : migrations d'origine. `12` à `14` : durcissement de la sécurité. `15` et `16` : paiements déclarés par les parents, descriptions des plans. `17` et `18` : notifications.
 
 | Fichier | Contenu |
 |---|---|
@@ -39,3 +39,18 @@ Ordre d'application en production : 12, 13, 14, **en même temps que le déploie
 - Paiement des factures côté parent et justification d'absence côté parent : écrans simulés (aucune écriture, aucun paiement réel). À brancher sur de vraies actions.
 - En cas d'erreur Supabase, `src/services/api.ts` bascule en silence sur des données de démonstration : à retirer pour ne pas masquer les refus d'accès.
 - Réglage Supabase Auth : la confirmation d'e-mail est déconseillée dans `BACKEND_SETUP.md` ; à activer avant l'ouverture au public.
+
+## Notifications (migration 17, fonction `process-outbox`)
+
+Les événements métier écrivent dans `notifications_outbox` (par triggers et fonctions serveur) :
+dossier reçu, frais de dossier déclarés, paiement de facture déclaré (alertes à la direction et au secrétariat) ;
+candidature refusée, parent invité avec son code d'activation, enfant rattaché (messages aux parents).
+Le parent donne son consentement dans le formulaire (`notify_email`, `notify_whatsapp`).
+
+La fonction Edge `process-outbox` envoie les messages en attente. **Elle n'envoie rien tant que ces étapes ne sont pas faites :**
+
+1. Définir les secrets de la fonction (Supabase → Edge Functions → Secrets) : `RESEND_API_KEY`, `EMAIL_FROM` (adresse d'un domaine vérifié chez Resend), `APP_URL` (adresse publique de l'application, sans « / » final).
+2. Planifier l'appel toutes les minutes (pg_cron + pg_net) avec la clé `service_role` stockée dans le Vault.
+3. WhatsApp et SMS : les messages sont marqués `skipped` (non perdus) tant qu'aucun prestataire n'est branché.
+
+Consulter la file : `select event_type, channel, status, last_error, created_at from notifications_outbox order by created_at desc;`
