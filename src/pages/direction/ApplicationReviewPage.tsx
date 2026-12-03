@@ -129,30 +129,15 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
         code
       );
       
-      if (inviteResponse.action === 'invited' && application.parentEmail && supabase) {
-        try {
-          await supabase.functions.invoke('send-invitation-email', {
-            body: {
-              email: application.parentEmail,
-              name: application.parentName,
-              role: 'parent',
-              schoolName: currentUser?.schoolName || 'votre école',
-              code: inviteResponse.code,
-              appUrl: window.location.origin
-            }
-          });
-        } catch (err) {
-          console.error('Email parent non envoyé:', err);
-        }
-      }
-      
+      // Le message d'invitation (code d'activation) est mis en file côté serveur et envoyé par la fonction process-outbox.
+
       setParentInviteInfo(inviteResponse);
       setEnrolledStudent(newStudent);
       setShowSuccessModal(true);
       notify(
         'success',
         'Candidature Approuvée !',
-        `L'élève ${application.applicantLastName} ${application.applicantFirstName} a été admis. L'invitation parentale SMS/WhatsApp a été envoyée.`
+        `L'élève ${application.applicantLastName} ${application.applicantFirstName} a été admis. Le parent est prévenu par e-mail (et par WhatsApp s'il l'a accepté) dès que l'envoi automatique est activé ; vous pouvez aussi lui transmettre le code ci-dessous.`
       );
     } catch {
       notify('error', 'Erreur', 'Impossible de valider la candidature.');
@@ -337,11 +322,11 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
             </p>
           </div>
 
-          {/* SMS Simulation */}
+          {/* Message à transmettre au parent */}
           <div className="p-3 bg-surface-container rounded-lg border border-outline-variant/60 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-bold text-primary">
-              <span>📱 Action requise pour le parent :</span>
-              <Badge variant="success" size="sm">{parentInviteInfo?.action === 'linked' ? 'Compte mis à jour' : 'Invitation envoyée'}</Badge>
+              <span>Message à transmettre au parent :</span>
+              <Badge variant="success" size="sm">{parentInviteInfo?.action === 'linked' ? 'Compte mis à jour' : 'Invitation créée'}</Badge>
             </div>
             
             {parentInviteInfo?.action === 'linked' ? (
