@@ -21,6 +21,7 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
 
   const [application, setApplication] = useState<ApplicationDossier | null>(null);
   const [notes, setNotes] = useState('');
+  const [parentMessage, setParentMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [enrolledStudent, setEnrolledStudent] = useState<Student | null>(null);
@@ -146,12 +147,35 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
     }
   };
 
+  // Un refus ou une demande de complément s'accompagne toujours d'un message clair pour le parent
   const handleReject = async () => {
     if (!application) return;
+    if (parentMessage.trim().length < 10) {
+      notify('error', 'Message au parent requis', 'Expliquez au parent le motif du refus (10 caractères minimum).');
+      return;
+    }
     setIsProcessing(true);
     try {
-      await applicationService.updateApplicationStatus(application.id, 'REJETE', notes);
-      notify('warning', 'Candidature Rejetée', 'Le statut a été mis à jour.');
+      await applicationService.updateApplicationStatus(application.id, 'REJETE', notes, parentMessage.trim());
+      notify('warning', 'Candidature rejetée', 'Le parent est prévenu avec le motif que vous avez rédigé.');
+      navigate('/direction/applications');
+    } catch {
+      notify('error', 'Erreur', 'Impossible de mettre à jour le statut.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRequestComplement = async () => {
+    if (!application) return;
+    if (parentMessage.trim().length < 10) {
+      notify('error', 'Message au parent requis', 'Indiquez au parent quels documents ou informations fournir (10 caractères minimum).');
+      return;
+    }
+    setIsProcessing(true);
+    try {
+      await applicationService.updateApplicationStatus(application.id, 'COMPLEMENT_DEMANDE', notes, parentMessage.trim());
+      notify('success', 'Complément demandé', 'Le parent est prévenu et peut déposer ses documents depuis la page de suivi.');
       navigate('/direction/applications');
     } catch {
       notify('error', 'Erreur', 'Impossible de mettre à jour le statut.');
@@ -179,7 +203,7 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
           }
           size="md"
         >
-          Statut Actuel : {application.status}
+          Statut actuel : {({ SOUMIS: 'Soumis', EN_EXAMEN: 'En examen', APPROUVE: 'Approuvé', REJETE: 'Rejeté', COMPLEMENT_DEMANDE: 'Complément demandé' } as Record<string, string>)[application.status] || application.status}
         </Badge>
       </div>
 
@@ -277,6 +301,28 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
             />
           </div>
 
+          <div>
+            <label className="text-xs font-bold uppercase text-on-surface-variant block mb-1">
+              Message pour le parent (obligatoire pour un refus ou une demande de complément) :
+            </label>
+            <textarea
+              className="w-full h-20 p-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Ex. : Merci de joindre le dernier bulletin en entier, lisible. / La classe demandée est complète cette année."
+              value={parentMessage}
+              onChange={e => setParentMessage(e.target.value)}
+              maxLength={1000}
+            />
+            <p className="text-[11px] text-on-surface-variant mt-1">
+              Ce message est envoyé au parent et visible dans son suivi de candidature. Les notes du conseil ci-dessus restent internes.
+            </p>
+          </div>
+
+          {application.complementSubmittedAt && application.status === 'SOUMIS' && (
+            <p className="text-xs text-primary bg-primary-fixed/20 border border-primary/20 rounded-lg p-3">
+              Le parent a déposé un complément{application.complementNote ? ` : « ${application.complementNote} »` : ''}. Les nouvelles pièces figurent dans la liste ci-dessus.
+            </p>
+          )}
+
           <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-3 border-t border-outline-variant/60">
             <Button
               variant="danger"
@@ -286,6 +332,15 @@ export const ApplicationReviewPage: React.FC<ApplicationReviewPageProps> = () =>
               isLoading={isProcessing}
             >
               Rejeter la Candidature
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              icon="attach_file"
+              onClick={handleRequestComplement}
+              isLoading={isProcessing}
+            >
+              Demander un complément
             </Button>
             <Button
               variant="accent"

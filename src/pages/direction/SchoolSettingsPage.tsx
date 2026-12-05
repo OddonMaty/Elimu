@@ -39,6 +39,10 @@ export const SchoolSettingsPage: React.FC<SchoolSettingsPageProps> = () => {
   const [email, setEmail] = useState('');
   const [academicYear, setAcademicYear] = useState('2025 - 2026');
   const [currentTerm, setCurrentTerm] = useState('Semestre 1');
+  const [paymentPhone, setPaymentPhone] = useState('');
+  const [paymentProvider, setPaymentProvider] = useState('mpesa');
+  const [paymentAccountName, setPaymentAccountName] = useState('');
+  const [applicationFee, setApplicationFee] = useState('25');
 
   const [annualTuitionMin, setAnnualTuitionMin] = useState<string>('');
   const [annualTuitionMax, setAnnualTuitionMax] = useState<string>('');
@@ -76,6 +80,10 @@ export const SchoolSettingsPage: React.FC<SchoolSettingsPageProps> = () => {
           setEmail(school.email || '');
           if (school.currentAcademicYear) setAcademicYear(school.currentAcademicYear);
           if (school.currentTerm) setCurrentTerm(school.currentTerm);
+          setPaymentPhone(school.paymentPhone || '');
+          if (school.paymentProvider) setPaymentProvider(school.paymentProvider);
+          setPaymentAccountName(school.paymentAccountName || '');
+          if (school.applicationFeeUsd != null) setApplicationFee(String(school.applicationFeeUsd));
 
           if (school.annualTuitionMinUSD != null) setAnnualTuitionMin(String(school.annualTuitionMinUSD));
           if (school.annualTuitionMaxUSD != null) setAnnualTuitionMax(String(school.annualTuitionMaxUSD));
@@ -206,6 +214,10 @@ export const SchoolSettingsPage: React.FC<SchoolSettingsPageProps> = () => {
         email,
         currentAcademicYear: academicYear,
         currentTerm,
+        paymentPhone: paymentPhone.trim(),
+        paymentProvider,
+        paymentAccountName: paymentAccountName.trim(),
+        applicationFeeUsd: applicationFee !== '' ? Number(applicationFee) : undefined,
         annualTuitionMinUSD: annualTuitionMin !== '' ? Number(annualTuitionMin) : undefined,
         annualTuitionMaxUSD: annualTuitionMax !== '' ? Number(annualTuitionMax) : undefined,
         educationLevels,
@@ -417,6 +429,50 @@ export const SchoolSettingsPage: React.FC<SchoolSettingsPageProps> = () => {
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
+          </div>
+        </Card>
+
+        {/* Paiements des parents */}
+        <Card title="Paiements des Parents (Mobile Money)" subtitle="Ces informations sont affichées aux parents au moment de payer les frais de dossier et le minerval">
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Select
+                label="Opérateur Mobile Money"
+                options={[
+                  { value: 'mpesa', label: 'M-Pesa (Vodacom)' },
+                  { value: 'orange', label: 'Orange Money' },
+                  { value: 'airtel', label: 'Airtel Money' }
+                ]}
+                value={paymentProvider}
+                onChange={e => setPaymentProvider(e.target.value)}
+              />
+              <Input
+                label="Numéro qui reçoit les paiements *"
+                placeholder="Ex. : +243 99 000 0000"
+                icon="call"
+                value={paymentPhone}
+                onChange={e => setPaymentPhone(e.target.value)}
+              />
+              <Input
+                label="Nom du titulaire du compte *"
+                placeholder="Tel qu'affiché par l'opérateur"
+                icon="badge"
+                value={paymentAccountName}
+                onChange={e => setPaymentAccountName(e.target.value)}
+              />
+              <Input
+                label="Frais de dossier d'inscription ($ USD)"
+                type="number"
+                min="0"
+                step="1"
+                value={applicationFee}
+                onChange={e => setApplicationFee(e.target.value)}
+              />
+            </div>
+            <p className="text-[11px] text-on-surface-variant">
+              Vérifiez le numéro et le nom avec soin : les parents s'en servent pour contrôler le destinataire avant de payer.
+              Mettez 0 aux frais de dossier si votre école n'en demande pas.
+            </p>
           </div>
         </Card>
 

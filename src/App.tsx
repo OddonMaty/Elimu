@@ -21,6 +21,7 @@ import { WelcomePage } from './pages/public/WelcomePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SchoolOnboardingPage } from './pages/auth/SchoolOnboardingPage';
 import { ActivateAccountPage } from './pages/public/ActivateAccountPage';
+import { ApplicationTrackingPage } from './pages/public/ApplicationTrackingPage';
 
 // ── Direction Module ───────────────────────────────────────────────────────────
 import { DirectionDashboardPage } from './pages/direction/DirectionDashboardPage';
@@ -90,6 +91,7 @@ const App: React.FC = () => {
                 <Route path="/compare" element={<SchoolComparatorPage />} />
                 <Route path="/register" element={<OnlineRegistrationPage />} />
                 <Route path="/register/payment" element={<RegistrationPaymentPage />} />
+                <Route path="/suivi" element={<ApplicationTrackingPage />} />
               </Route>
 
               {/* ── Auth Routes ── */}

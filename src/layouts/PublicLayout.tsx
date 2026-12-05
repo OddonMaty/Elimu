@@ -52,7 +52,14 @@ export const PublicLayout: React.FC<PublicLayoutProps> = () => {
             >
               Inscription en Ligne
             </Link>
-
+            <Link
+              to="/suivi"
+              className={`hover:text-primary transition-colors ${
+                location.pathname === '/suivi' ? 'text-primary font-bold border-b-2 border-primary py-1' : 'text-on-surface-variant'
+              }`}
+            >
+              Suivre ma Candidature
+            </Link>
           </nav>
 
           {/* Actions */}
@@ -104,6 +111,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = () => {
               <li><Link to="/schools" className="hover:text-white transition-colors">Recherche & Annuaire des Écoles</Link></li>
               <li><Link to="/compare" className="hover:text-white transition-colors">Comparateur des Frais & Options</Link></li>
               <li><Link to="/register" className="hover:text-white transition-colors">Dépôt de Candidature en Ligne</Link></li>
+            <li><Link to="/suivi" className="hover:text-white transition-colors">Suivre ma Candidature</Link></li>
 
             </ul>
           </div>

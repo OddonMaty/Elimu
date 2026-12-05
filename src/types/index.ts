@@ -37,6 +37,7 @@ export interface School {
   phone: string;
   paymentPhone?: string;
   paymentAccountName?: string;
+  applicationFeeUsd?: number;
   paymentProvider?: string;
   email: string;
   website?: string;
@@ -199,7 +200,7 @@ export interface ApplicationDossier {
   parentPhone: string;
   parentEmail: string;
   submissionDate: string;
-  status: 'SOUMIS' | 'EN_EXAMEN' | 'APPROUVE' | 'REJETE';
+  status: 'SOUMIS' | 'EN_EXAMEN' | 'APPROUVE' | 'REJETE' | 'COMPLEMENT_DEMANDE';
   documents: { name: string; status?: 'VALIDE' | 'EN_ATTENTE'; url?: string }[];
   // Consentements de notification donnés par le parent dans le formulaire
   notifyEmail?: boolean;
@@ -207,6 +208,11 @@ export interface ApplicationDossier {
   // Déclaration de paiement des frais de dossier
   paymentReference?: string | null;
   paymentDeclaredAt?: string | null;
+  // Message de l'école au parent (motif de refus, complément demandé) et suivi du complément
+  parentMessage?: string | null;
+  complementRequestedAt?: string | null;
+  complementSubmittedAt?: string | null;
+  complementNote?: string | null;
   reviewNotes?: string;
   registrationFeePaid: boolean;
 }

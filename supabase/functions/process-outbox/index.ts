@@ -59,6 +59,24 @@ function render(row: OutboxRow): { subject: string; lines: string[]; cta?: { lab
         lines: [`Une candidature vient d'être déposée pour ${p.target_class || 'une classe'} ${p.target_section || ''}.`, 'Elle attend votre examen.'],
         cta: { label: 'Ouvrir la candidature', url: link(`/direction/applications/${p.application_id}`) }
       };
+    case 'application_submitted':
+      return {
+        subject: `Candidature reçue : ${p.applicant_name}`,
+        lines: [`Bonjour ${row.recipient_name || ''},`, `${p.school_name} a bien reçu la candidature de ${p.applicant_name}.`, `Votre numéro de dossier : ${p.application_id}`, 'Conservez ce numéro : il vous permet de suivre l\'avancement de votre dossier et de déposer des documents si l\'école en demande.'],
+        cta: { label: 'Suivre ma candidature', url: link(`/suivi?dossier=${encodeURIComponent(p.application_id)}`) }
+      };
+    case 'application_complement_requested':
+      return {
+        subject: `Documents complémentaires demandés : ${p.applicant_name}`,
+        lines: [`Bonjour ${row.recipient_name || ''},`, `${p.school_name} a besoin d'un complément pour la candidature de ${p.applicant_name}.`, p.message ? `Message de l'école : ${p.message}` : '', 'Déposez les documents demandés depuis la page de suivi de votre dossier.'].filter(Boolean),
+        cta: { label: 'Déposer les documents', url: link(`/suivi?dossier=${encodeURIComponent(p.application_id)}`) }
+      };
+    case 'application_complement_received':
+      return {
+        subject: `Complément reçu : ${p.applicant_name}`,
+        lines: [`Le parent de ${p.applicant_name} a déposé les documents demandés.`, 'Le dossier est de nouveau à examiner.'],
+        cta: { label: 'Ouvrir la candidature', url: link(`/direction/applications/${p.application_id}`) }
+      };
     case 'application_payment_declared':
       return {
         subject: `Frais de dossier déclarés : ${p.applicant_name}`,
