@@ -12,8 +12,8 @@ import type { School } from '../../types';
 
 export interface RegistrationPaymentPageProps {}
 
-// Frais d'étude de dossier : montant indicatif en attendant un réglage par école
-const REGISTRATION_FEE_USD = 25;
+// Frais d'étude de dossier : défini par chaque école (25 USD par défaut)
+const DEFAULT_REGISTRATION_FEE_USD = 25;
 
 type OperatorId = 'mpesa' | 'orange' | 'airtel';
 const OPERATORS: { id: OperatorId; label: string; network: string; color: string; short: string }[] = [
@@ -106,6 +106,7 @@ export const RegistrationPaymentPage: React.FC<RegistrationPaymentPageProps> = (
   const confirmed = !!status.registrationFeePaid;
   const declared = !confirmed && !!status.paymentDeclaredAt;
   const payNumber = school?.paymentPhone;
+  const feeUsd = Number((status as any)?.feeUsd ?? DEFAULT_REGISTRATION_FEE_USD);
 
   return (
     <div className="max-w-xl mx-auto py-10 px-4 sm:px-6 pb-20 space-y-6">
@@ -125,6 +126,9 @@ export const RegistrationPaymentPage: React.FC<RegistrationPaymentPageProps> = (
           <br />
           Conservez ce numéro : il vous permet de suivre votre dossier.
         </p>
+        <Link to={`/suivi?dossier=${appId}`} className="inline-block text-xs font-bold text-primary underline">
+          Suivre ma candidature
+        </Link>
       </div>
 
       {confirmed && (
@@ -167,7 +171,7 @@ export const RegistrationPaymentPage: React.FC<RegistrationPaymentPageProps> = (
             <div className="p-4 bg-primary/5 border border-primary/10 rounded-lg flex items-center justify-between">
               <div>
                 <span className="text-xs text-on-surface-variant block font-semibold">Montant à régler :</span>
-                <span className="text-2xl font-black text-primary">${REGISTRATION_FEE_USD}.00 USD</span>
+                <span className="text-2xl font-black text-primary">${feeUsd.toFixed(2)} USD</span>
               </div>
               <div className="text-right text-[11px] text-on-surface-variant">
                 Le montant exact en francs congolais<br />dépend du taux appliqué par l’école.
@@ -212,6 +216,11 @@ export const RegistrationPaymentPage: React.FC<RegistrationPaymentPageProps> = (
                     {OPERATORS.find(o => o.id === operator)?.label} · {school?.name}
                   </p>
                   <p className="text-2xl font-black tracking-wider text-primary">{payNumber}</p>
+                  {school?.paymentAccountName && (
+                    <p className="text-[11px] text-on-surface-variant">
+                      Bénéficiaire : <strong>{school.paymentAccountName}</strong>. Vérifiez ce nom avant de confirmer le transfert.
+                    </p>
+                  )}
                   <p className="text-[11px] text-on-surface-variant mt-1">
                     Indiquez le nom du candidat en motif si l’application le permet.
                   </p>

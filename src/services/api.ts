@@ -599,17 +599,20 @@ export const applicationService = {
     setStored('applications', [newApp, ...list]);
     return newApp;
   },
-  updateApplicationStatus: async (id: string, status: 'EN_EXAMEN' | 'APPROUVE' | 'REJETE', reviewNotes?: string): Promise<ApplicationDossier> => {
+  // reviewNotes : notes internes du conseil de direction (jamais envoyées au parent)
+  // parentMessage : message destiné au parent (motif de refus, complément demandé), visible dans son suivi
+  updateApplicationStatus: async (id: string, status: 'EN_EXAMEN' | 'APPROUVE' | 'REJETE' | 'COMPLEMENT_DEMANDE', reviewNotes?: string, parentMessage?: string): Promise<ApplicationDossier> => {
     if (supabase) {
       const updates: any = { status };
       if (reviewNotes !== undefined) updates.review_notes = reviewNotes;
+      if (parentMessage !== undefined) updates.parent_message = parentMessage;
       const { data, error } = await supabase.from('application_dossiers').update(updates).eq('id', id).select().single();
       if (!error && data) return toCamelCase(data) as ApplicationDossier;
       if (error) throw error;
       throw error;
     }
     const list = getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
-    const updated = list.map(a => a.id === id ? { ...a, status, reviewNotes: reviewNotes ?? a.reviewNotes } : a);
+    const updated = list.map(a => a.id === id ? { ...a, status, reviewNotes: reviewNotes ?? a.reviewNotes, parentMessage: parentMessage ?? a.parentMessage } : a);
     setStored('applications', updated);
     return updated.find(a => a.id === id)!;
   },
@@ -617,6 +620,9 @@ export const applicationService = {
   getPublicStatus: async (id: string): Promise<(Partial<ApplicationDossier> & {
     schoolId: string; schoolName: string; registrationFeePaid: boolean;
     paymentReference?: string | null; paymentDeclaredAt?: string | null;
+    parentMessage?: string | null; complementRequestedAt?: string | null; complementSubmittedAt?: string | null;
+    feeUsd?: number; applicantFirstName?: string; applicantLastName?: string;
+    documents?: { name: string; status?: string }[];
   }) | null> => {
     if (supabase) {
       const { data, error } = await supabase.rpc('get_application_status', { p_id: id });
@@ -626,6 +632,16 @@ export const applicationService = {
     const list = getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
     const found: any = list.find(a => a.id === id);
     return found ? { ...found, schoolId: found.targetSchoolId, schoolName: found.targetSchoolName } : null;
+  },
+  // Le parent dépose les documents demandés par l'école (pièces déjà téléversées dans le stockage)
+  submitComplement: async (id: string, documents: { name: string; url: string }[], note?: string): Promise<void> => {
+    if (supabase) {
+      const { error } = await supabase.rpc('submit_application_complement', { p_id: id, p_documents: documents, p_note: note || null });
+      if (error) throw error;
+      return;
+    }
+    const list = getStored<ApplicationDossier[]>('applications', MOCK_APPLICATIONS);
+    setStored('applications', list.map(a => a.id === id ? ({ ...a, status: 'SOUMIS' } as ApplicationDossier) : a));
   },
   // Le candidat déclare avoir payé (référence de transaction) ; l'école confirme ensuite l'encaissement
   declarePayment: async (id: string, reference: string): Promise<void> => {

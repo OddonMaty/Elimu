@@ -72,6 +72,7 @@ export const ApplicationsListPage: React.FC<ApplicationsListPageProps> = () => {
               { value: 'SOUMIS', label: 'Soumis' },
               { value: 'EN_EXAMEN', label: 'En Examen' },
               { value: 'APPROUVE', label: 'Approuvé' },
+              { value: 'COMPLEMENT_DEMANDE', label: 'Complément demandé' },
               { value: 'REJETE', label: 'Rejeté' }
             ]}
             value={filterStatus}
@@ -123,13 +124,13 @@ export const ApplicationsListPage: React.FC<ApplicationsListPageProps> = () => {
                       <Badge
                         variant={
                           app.status === 'APPROUVE' ? 'success' :
-                          app.status === 'EN_EXAMEN' ? 'warning' :
+                          app.status === 'EN_EXAMEN' || app.status === 'COMPLEMENT_DEMANDE' ? 'warning' :
                           app.status === 'REJETE' ? 'error' : 'info'
                         }
                         size="sm"
                         dot
                       >
-                        {app.status}
+                        {({ SOUMIS: 'Soumis', EN_EXAMEN: 'En examen', APPROUVE: 'Approuvé', REJETE: 'Rejeté', COMPLEMENT_DEMANDE: 'Complément demandé' } as Record<string, string>)[app.status] || app.status}
                       </Badge>
                     </td>
                     <td className="p-3.5 text-right">
