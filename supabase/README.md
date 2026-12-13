@@ -11,7 +11,7 @@ Ne jamais mélanger les clés des deux projets. Les comptes de démonstration de
 
 ## Migrations
 
-`01` à `11` : migrations d'origine. `12` à `14` : durcissement de la sécurité. `15` et `16` : paiements déclarés par les parents, descriptions des plans. `17` et `18` : notifications.
+`01` à `11` : migrations d'origine. `12` à `14` : durcissement de la sécurité. `15` et `16` : paiements déclarés par les parents, descriptions des plans. `17` et `18` : notifications. `19` : suivi de candidature. `20` : matières, affectation des enseignants et saisie réelle des notes.
 
 | Fichier | Contenu |
 |---|---|
@@ -54,3 +54,12 @@ La fonction Edge `process-outbox` envoie les messages en attente. **Elle n'envoi
 3. WhatsApp et SMS : les messages sont marqués `skipped` (non perdus) tant qu'aucun prestataire n'est branché.
 
 Consulter la file : `select event_type, channel, status, last_error, created_at from notifications_outbox order by created_at desc;`
+
+## Matières, notes et bulletins (migration 20)
+
+- `subjects` : matières de l'école. `class_subjects` : matière d'une classe, avec le **maximum d'une période**, le **maximum d'un examen** et l'**enseignant affecté**.
+- Le bulletin suit la structure RDC : 6 évaluations par matière (`p1`, `p2`, `ex1` pour le semestre 1 ; `p3`, `p4`, `ex2` pour le semestre 2).
+- **Toute note passe par la fonction `save_grades`** : elle vérifie que l'enseignant est affecté à la matière (la direction, le préfet et le secrétariat peuvent saisir pour toutes), contrôle les maxima, crée le bulletin annuel de l'élève si besoin, puis recalcule totaux par semestre, pourcentages et rangs de la classe. Un élève ne peut pas être noté hors de sa classe.
+- Le pourcentage reflète l'avancement de l'année : il est calculé sur les seules évaluations déjà saisies.
+- L'année du bulletin est `schools.current_academic_year` : elle doit être renseignée dans les paramètres de l'école avant la première saisie.
+- Les bulletins créés par ce circuit portent `term = 'Année'` ; le classement ne porte que sur eux.

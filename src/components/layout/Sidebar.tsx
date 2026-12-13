@@ -32,6 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               { label: 'Messagerie Interne', to: '/direction/messages', icon: 'chat', badge: '1' },
               { label: 'Candidatures & Inscriptions', to: '/direction/applications', icon: 'how_to_reg', badge: '3' },
               { label: 'Classes & Sections', to: '/direction/classes', icon: 'groups' },
+              { label: 'Matières & Enseignants', to: '/direction/subjects', icon: 'menu_book' },
               { label: 'Options & Filières', to: '/direction/options', icon: 'account_tree' },
               { label: 'Gestion des Horaires', to: '/direction/schedules', icon: 'schedule' },
             ]
@@ -93,6 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             items: [
               { label: 'Corps Professoral', to: '/proviseur', icon: 'diversity_3' },
               { label: 'Classes & Sections', to: '/direction/classes', icon: 'groups' },
+              { label: 'Matières & Enseignants', to: '/direction/subjects', icon: 'menu_book' },
               { label: 'Gestion des Horaires', to: '/direction/schedules', icon: 'schedule' },
             ]
           }

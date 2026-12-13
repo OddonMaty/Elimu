@@ -902,3 +902,157 @@ export const invitationService = {
     return { action: 'invited', message: 'Mock invitation générée.', code };
   }
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Matières par classe, affectation des enseignants et saisie des notes
+// ─────────────────────────────────────────────────────────────────────────────
+export interface SubjectItem {
+  id: string;
+  name: string;
+  category: string;
+}
+
+export interface ClassSubjectItem {
+  id: string;
+  classSectionId: string;
+  className: string;
+  classStream?: string;
+  subjectId: string;
+  subjectName: string;
+  category: string;
+  maxPeriod: number;
+  maxExam: number;
+  teacherId: string | null;
+}
+
+// Les six évaluations du bulletin RDC
+export const GRADE_SLOTS: { id: string; label: string; isExam: boolean }[] = [
+  { id: 'p1', label: '1ère période', isExam: false },
+  { id: 'p2', label: '2ème période', isExam: false },
+  { id: 'ex1', label: 'Examen du 1er semestre', isExam: true },
+  { id: 'p3', label: '3ème période', isExam: false },
+  { id: 'p4', label: '4ème période', isExam: false },
+  { id: 'ex2', label: 'Examen du 2ème semestre', isExam: true }
+];
+
+const SLOT_COLUMNS: Record<string, string> = {
+  p1: 'first_period', p2: 'second_period', ex1: 'first_exam', p3: 'third_period', p4: 'fourth_period', ex2: 'second_exam'
+};
+
+const currentSchoolId = async (): Promise<string> => {
+  if (!supabase) throw new Error('Cette fonction nécessite la connexion à la base de données.');
+  const { data: userData } = await supabase.auth.getUser();
+  const { data } = await supabase.from('users').select('school_id').eq('id', userData.user?.id).single();
+  if (!data?.school_id) throw new Error('Aucune école rattachée à ce compte.');
+  return data.school_id as string;
+};
+
+export const subjectService = {
+  getSubjects: async (): Promise<SubjectItem[]> => {
+    if (!supabase) return [];
+    const { data, error } = await supabase.from('subjects').select('id, name, category').order('name');
+    if (error) throw error;
+    return (data || []) as SubjectItem[];
+  },
+
+  // Crée les matières absentes (comparaison sans tenir compte des majuscules) et renvoie la liste à jour
+  ensureSubjects: async (items: { name: string; category: string }[]): Promise<SubjectItem[]> => {
+    if (!supabase) return [];
+    const schoolId = await currentSchoolId();
+    const existing = await subjectService.getSubjects();
+    const known = new Set(existing.map(s => s.name.trim().toLowerCase()));
+    const toInsert = items
+      .filter(i => i.name.trim() && !known.has(i.name.trim().toLowerCase()))
+      .map(i => ({ school_id: schoolId, name: i.name.trim(), category: i.category }));
+    if (toInsert.length > 0) {
+      const { error } = await supabase.from('subjects').insert(toInsert);
+      if (error) throw error;
+    }
+    return subjectService.getSubjects();
+  },
+
+  getClassSubjects: async (): Promise<ClassSubjectItem[]> => {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('class_subjects')
+      .select('id, class_section_id, subject_id, max_period, max_exam, teacher_id, class_sections(name, stream), subjects(name, category)');
+    if (error) throw error;
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      classSectionId: row.class_section_id,
+      className: row.class_sections?.name || '',
+      classStream: row.class_sections?.stream || undefined,
+      subjectId: row.subject_id,
+      subjectName: row.subjects?.name || '',
+      category: row.subjects?.category || '',
+      maxPeriod: Number(row.max_period),
+      maxExam: Number(row.max_exam),
+      teacherId: row.teacher_id
+    }));
+  },
+
+  addClassSubjects: async (
+    rows: { classSectionId: string; subjectId: string; maxPeriod: number; maxExam: number; teacherId?: string | null }[]
+  ): Promise<void> => {
+    if (!supabase || rows.length === 0) return;
+    const schoolId = await currentSchoolId();
+    const { error } = await supabase.from('class_subjects').insert(
+      rows.map(r => ({
+        school_id: schoolId,
+        class_section_id: r.classSectionId,
+        subject_id: r.subjectId,
+        max_period: r.maxPeriod,
+        max_exam: r.maxExam,
+        teacher_id: r.teacherId || null
+      }))
+    );
+    if (error) throw error;
+  },
+
+  updateClassSubject: async (id: string, patch: { maxPeriod?: number; maxExam?: number; teacherId?: string | null }): Promise<void> => {
+    if (!supabase) return;
+    const update: any = {};
+    if (patch.maxPeriod !== undefined) update.max_period = patch.maxPeriod;
+    if (patch.maxExam !== undefined) update.max_exam = patch.maxExam;
+    if (patch.teacherId !== undefined) update.teacher_id = patch.teacherId || null;
+    const { error } = await supabase.from('class_subjects').update(update).eq('id', id);
+    if (error) throw error;
+  },
+
+  removeClassSubject: async (id: string): Promise<void> => {
+    if (!supabase) return;
+    const { error } = await supabase.from('class_subjects').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+export const gradeEntryService = {
+  // Notes déjà saisies pour une évaluation : { idÉlève: note }
+  getGrades: async (classSubjectId: string, slot: string): Promise<Record<string, number | null>> => {
+    if (!supabase) return {};
+    const column = SLOT_COLUMNS[slot];
+    if (!column) return {};
+    const { data, error } = await supabase
+      .from('course_grades')
+      .select(`${column}, report_cards!inner(student_id, term)`)
+      .eq('course_id', classSubjectId);
+    if (error) throw error;
+    const result: Record<string, number | null> = {};
+    (data || []).forEach((row: any) => {
+      if (row.report_cards?.term !== 'Année') return;
+      result[row.report_cards.student_id] = row[column] === null ? null : Number(row[column]);
+    });
+    return result;
+  },
+
+  saveGrades: async (classSubjectId: string, slot: string, grades: { studentId: string; score: number | null }[]): Promise<number> => {
+    if (!supabase) throw new Error('Cette fonction nécessite la connexion à la base de données.');
+    const { data, error } = await supabase.rpc('save_grades', {
+      p_class_subject_id: classSubjectId,
+      p_slot: slot,
+      p_grades: grades.map(g => ({ student_id: g.studentId, score: g.score }))
+    });
+    if (error) throw error;
+    return Number((data as any)?.saved ?? grades.length);
+  }
+};
