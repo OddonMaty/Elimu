@@ -98,3 +98,21 @@ begin
     values (v_school,'Candidat','Test','M','2011-01-10','6ème Scientifique A','Math-Physique','EP Uvira','Parent Test','+243990000010','candidat@elimu.test','2026-11-21','SOUMIS');
   reset role;
 end $$;
+
+-- ---------------------------------------------------------------------
+-- Matières et affectations (migration 20) : classe « 6ème Scientifique A », enseignant de démonstration
+-- ---------------------------------------------------------------------
+insert into public.subjects (school_id, name, category)
+select s.id, x.name, x.category
+  from public.schools s,
+       (values ('Mathématiques', 'Sciences'), ('Physique', 'Sciences'), ('Français', 'Langues'), ('Anglais', 'Langues')) as x(name, category)
+ where s.name like 'Institut Mwanga%'
+on conflict do nothing;
+
+insert into public.class_subjects (school_id, class_section_id, subject_id, max_period, max_exam, teacher_id)
+select sec.school_id, sec.id, sub.id, 20, 40,
+       case when sub.name in ('Mathématiques', 'Physique') then '33333333-3333-3333-3333-333333333333'::uuid else null end
+  from public.class_sections sec
+  join public.subjects sub on sub.school_id = sec.school_id
+ where sec.name = '6ème Scientifique A'
+on conflict do nothing;

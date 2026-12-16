@@ -28,6 +28,7 @@ import { DirectionDashboardPage } from './pages/direction/DirectionDashboardPage
 import { ApplicationsListPage } from './pages/direction/ApplicationsListPage';
 import { ApplicationReviewPage } from './pages/direction/ApplicationReviewPage';
 import { ClassesConfigPage } from './pages/direction/ClassesConfigPage';
+import { SubjectsConfigPage } from './pages/direction/SubjectsConfigPage';
 import { SchoolOptionsPage } from './pages/direction/SchoolOptionsPage';
 import { SchedulesPage } from './pages/direction/SchedulesPage';
 import { SchoolSettingsPage } from './pages/direction/SchoolSettingsPage';
@@ -118,6 +119,7 @@ const App: React.FC = () => {
                 <Route element={<RequireRole allowedRoles={['direction', 'proviseur']} />}>
                   <Route path="/proviseur" element={<TeacherRosterPage />} />
                   <Route path="/direction/classes" element={<ClassesConfigPage />} />
+                  <Route path="/direction/subjects" element={<SubjectsConfigPage />} />
                   <Route path="/direction/schedules" element={<SchedulesPage />} />
                 </Route>
 
